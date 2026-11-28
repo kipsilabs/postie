@@ -80,6 +80,7 @@ pub struct ProviderPool {
     inflight: usize,
     queue: async_channel::Sender<Request>,
     stats: Arc<ProviderStats>,
+    metrics_baseline: Mutex<Option<StatsSnapshot>>,
     scaler: Arc<Scaler>,
     /// Until when the client prefers other providers, after this one could not be reached. Set by
     /// a worker on its first failed connect attempt, so posts route around a dead host at once.
@@ -119,6 +120,7 @@ impl ProviderPool {
             inflight: cfg.inflight.max(1),
             queue: tx,
             stats,
+            metrics_baseline: Mutex::new(None),
             scaler,
             cooldown,
         })
@@ -215,6 +217,30 @@ impl ProviderPool {
             connects: s.connects.load(Ordering::Relaxed),
             active_connections: s.active_connections.load(Ordering::Relaxed),
         }
+    }
+
+    fn reported_stats(&self) -> StatsSnapshot {
+        let baseline = self
+            .metrics_baseline
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut stats = self.stats();
+        if let Some(baseline) = baseline.as_ref() {
+            stats.posted = stats.posted.saturating_sub(baseline.posted);
+            stats.posted_bytes = stats.posted_bytes.saturating_sub(baseline.posted_bytes);
+            stats.stat_present = stats.stat_present.saturating_sub(baseline.stat_present);
+            stats.stat_missing = stats.stat_missing.saturating_sub(baseline.stat_missing);
+            stats.errors = stats.errors.saturating_sub(baseline.errors);
+            stats.connects = stats.connects.saturating_sub(baseline.connects);
+        }
+        stats
+    }
+
+    fn reset_reported_stats(&self) {
+        *self
+            .metrics_baseline
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(self.stats());
     }
 
     /// Stops accepting work; requests already in flight finish.
@@ -479,6 +505,16 @@ impl Client {
 
     pub fn stats(&self) -> Vec<StatsSnapshot> {
         self.snapshot().iter().map(|p| p.stats()).collect()
+    }
+
+    pub fn reported_stats(&self) -> Vec<StatsSnapshot> {
+        self.snapshot().iter().map(|p| p.reported_stats()).collect()
+    }
+
+    pub fn reset_reported_stats(&self) {
+        for provider in self.snapshot() {
+            provider.reset_reported_stats();
+        }
     }
 
     /// Total configured connections across providers.

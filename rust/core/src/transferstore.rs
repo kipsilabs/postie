@@ -101,6 +101,7 @@ pub struct VerificationFailure {
     pub lease_expires_at: Option<DateTime<Utc>>,
     pub last_error: String,
     pub last_checked_at: Option<DateTime<Utc>>,
+    pub stat_only: bool,
 }
 
 impl Default for VerificationFailure {
@@ -120,6 +121,7 @@ impl Default for VerificationFailure {
             lease_expires_at: None,
             last_error: String::new(),
             last_checked_at: None,
+            stat_only: false,
         }
     }
 }
@@ -185,7 +187,7 @@ fn scan_file(r: &Row<'_>) -> Result<TransferFile> {
 
 const FAILURE_COLS: &str = "id, transfer_id, file_id, article_index, message_id, groups,
     repost_count, deferred_count, state, next_attempt_at, lease_owner, lease_expires_at,
-    last_error, last_checked_at";
+    last_error, last_checked_at, stat_only";
 
 fn scan_failure(r: &Row<'_>) -> Result<VerificationFailure> {
     let groups: String = r.get(5)?;
@@ -208,7 +210,14 @@ fn scan_failure(r: &Row<'_>) -> Result<VerificationFailure> {
         lease_expires_at: parse_ptr(r.get(11)?)?,
         last_error: r.get(12)?,
         last_checked_at: parse_ptr(r.get(13)?)?,
+        stat_only: r.get(14)?,
     })
+}
+
+#[derive(Default, serde::Serialize)]
+pub struct VerificationRecheckResult {
+    pub scheduled: usize,
+    pub unavailable: usize,
 }
 
 /// Durable access to transfer files and verification failures.
@@ -610,8 +619,8 @@ impl Store {
                 .prepare_cached(
                     "INSERT INTO verification_failures (
                         transfer_id, file_id, article_index, message_id, groups,
-                        repost_count, deferred_count, state, next_attempt_at, last_error
-                     ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+                        repost_count, deferred_count, state, next_attempt_at, last_error, stat_only
+                     ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
                      ON CONFLICT(transfer_id, file_id, message_id) DO NOTHING",
                 )
                 .map_err(wrap("add verification failures"))?;
@@ -636,12 +645,88 @@ impl Store {
                     f.deferred_count,
                     state,
                     fmt_time(next),
-                    f.last_error
+                    f.last_error,
+                    f.stat_only,
                 ])
                 .map_err(wrap("add verification failures"))?;
             }
         }
         tx.commit().map_err(wrap("add verification failures"))
+    }
+
+    /// Reopens terminal checks for completed jobs that still have all failed Message-IDs.
+    /// Change the job, file and article states together so a restart can resume the recheck.
+    pub fn recheck_failed_verification(
+        &self,
+        item_id: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> Result<VerificationRecheckResult> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let candidates = {
+            let mut stmt = tx.prepare(
+                "SELECT ci.id,
+                    (EXISTS (
+                        SELECT 1 FROM verification_failures vf
+                        WHERE vf.transfer_id = ci.id AND vf.file_id = 'legacy' AND vf.state = 'failed'
+                    ) OR EXISTS (
+                        SELECT 1 FROM transfer_files tf
+                        JOIN verification_failures vf USING (transfer_id, file_id)
+                        WHERE tf.completed_item_id = ci.id AND vf.state = 'failed'
+                    ))
+                    AND NOT EXISTS (
+                        SELECT 1 FROM transfer_files tf
+                        WHERE tf.completed_item_id = ci.id
+                          AND tf.verification_state = 'verification_failed'
+                          AND NOT EXISTS (
+                              SELECT 1 FROM verification_failures vf
+                              WHERE vf.transfer_id = tf.transfer_id AND vf.file_id = tf.file_id
+                                AND vf.state = 'failed'
+                          )
+                    ) AS recheckable
+                 FROM completed_items ci
+                 WHERE ci.verification_status = 'verification_failed'
+                   AND (?1 IS NULL OR ci.id = ?1)",
+            )?;
+            stmt.query_map([item_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut result = VerificationRecheckResult::default();
+        let now = fmt_time(now);
+        for (id, recheckable) in candidates {
+            if !recheckable {
+                result.unavailable += 1;
+                continue;
+            }
+            tx.execute(
+                "UPDATE verification_failures AS vf
+                 SET state = 'pending', deferred_count = 0, stat_only = 1, next_attempt_at = ?2,
+                     last_error = '', lease_owner = '', lease_expires_at = NULL
+                 WHERE state = 'failed' AND (
+                     (transfer_id = ?1 AND file_id = 'legacy')
+                     OR (transfer_id, file_id) IN (
+                         SELECT tf.transfer_id, tf.file_id FROM transfer_files tf
+                         WHERE tf.completed_item_id = ?1
+                     )
+                 )",
+                params![id, now],
+            )?;
+            tx.execute(
+                "UPDATE transfer_files SET verification_state = 'verifying', next_check_at = ?2,
+                     last_error = '', updated_at = ?2
+                 WHERE completed_item_id = ?1 AND verification_state = 'verification_failed'",
+                params![id, now],
+            )?;
+            tx.execute(
+                "UPDATE completed_items SET verification_status = 'pending_verification' WHERE id = ?1",
+                [&id],
+            )?;
+            result.scheduled += 1;
+        }
+        tx.commit()?;
+        Ok(result)
     }
 
     /// Atomically leases up to `limit` pending failures that are due and not leased (or whose lease

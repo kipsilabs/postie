@@ -59,6 +59,11 @@ pub fn router(srv: Arc<Srv>) -> Router {
         )
         .route("/api/queue/{id}", delete(remove_from_queue))
         .route("/api/queue/{id}/retry", post(retry_job))
+        .route("/api/queue/retry-failed", post(retry_failed_uploads))
+        .route(
+            "/api/queue/recheck-verification",
+            post(recheck_verification),
+        )
         .route("/api/queue/{id}/cancel", delete(cancel_job))
         .route("/api/queue/{id}/priority", post(set_priority))
         .route("/api/logs", get(get_logs))
@@ -85,6 +90,10 @@ pub fn router(srv: Arc<Srv>) -> Router {
         .route("/api/validate-server", post(validate_server))
         .route("/api/setup/complete", post(setup_complete))
         .route("/api/metrics/nntp-pool", get(nntp_pool_metrics))
+        .route(
+            "/api/metrics/nntp-pool/reset",
+            post(reset_nntp_pool_metrics),
+        )
         .route(
             "/api/metrics/transfer-runtime",
             get(transfer_runtime_metrics),
@@ -370,6 +379,36 @@ async fn remove_from_queue(State(srv): S, Path(id): Path<String>) -> Response {
 
 async fn retry_job(State(srv): S, Path(id): Path<String>) -> Response {
     blocking_unit(srv, move |a| a.retry_job(&id)).await
+}
+
+async fn retry_failed_uploads(State(srv): S) -> Response {
+    let app = srv.app.clone();
+    match tokio::task::spawn_blocking(move || app.retry_failed_uploads()).await {
+        Ok(Ok(result)) => ok_json(&result),
+        Ok(Err(e)) => internal(&e),
+        Err(e) => internal(&e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecheckVerificationBody {
+    id: Option<String>,
+}
+
+async fn recheck_verification(State(srv): S, body: Bytes) -> Response {
+    let body: RecheckVerificationBody = match serde_json::from_slice(&body) {
+        Ok(body) => body,
+        Err(e) => return bad_request(&e.to_string()),
+    };
+    let app = srv.app.clone();
+    match tokio::task::spawn_blocking(move || app.recheck_failed_verification(body.id.as_deref()))
+        .await
+    {
+        Ok(Ok(result)) => ok_json(&result),
+        Ok(Err(e)) => internal(&e),
+        Err(e) => internal(&e.to_string()),
+    }
 }
 
 async fn cancel_job(State(srv): S, Path(id): Path<String>) -> Response {
@@ -933,6 +972,13 @@ async fn setup_complete(State(srv): S, body: Bytes) -> Response {
 async fn nntp_pool_metrics(State(srv): S) -> Response {
     match srv.app.get_nntp_pool_metrics() {
         Ok(m) => ok_json(&m),
+        Err(e) => internal(&e),
+    }
+}
+
+async fn reset_nntp_pool_metrics(State(srv): S) -> Response {
+    match srv.app.reset_nntp_pool_metrics() {
+        Ok(metrics) => ok_json(&metrics),
         Err(e) => internal(&e),
     }
 }

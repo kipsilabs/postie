@@ -1,6 +1,7 @@
 <script lang="ts">
 import { segmentedKeys } from "$lib/actions/segmentedKeys";
 import apiClient from "$lib/api/client";
+import type { QueueRecoveryResult } from "$lib/api/web-client";
 import { t } from "$lib/i18n";
 import { toastStore } from "$lib/stores/toast";
 import { fade, fly, listFlip } from "$lib/motion";
@@ -14,6 +15,7 @@ import {
 	Inbox,
 	RotateCcw,
 	Search,
+	ShieldCheck,
 	Trash2,
 	X,
 } from "lucide-svelte";
@@ -270,39 +272,44 @@ async function clearCompleted() {
 	}
 }
 
-async function retryAllFailed() {
-	// Fetch all error items across all pages (not just current page)
-	let allFailedItems: backend.QueueItem[] = [];
+let recovering = $state(false);
+
+async function scheduleRecovery(
+	action: () => Promise<QueueRecoveryResult>,
+	recheck: boolean,
+) {
+	if (recovering) return;
+	recovering = true;
 	try {
-		const result = await apiClient.getQueueItems({
-			page: 1,
-			limit: 9999,
-			sortBy: "created",
-			order: "desc",
-			status: "error",
-		});
-		allFailedItems = result?.items ?? [];
-	} catch {
-		// Fall back to current page items
-		allFailedItems = queueItems.filter((item) => item.status === "error");
-	}
-
-	if (allFailedItems.length === 0) return;
-
-	let succeeded = 0;
-	for (const item of allFailedItems) {
-		try {
-			await apiClient.retryJob(item.id);
-			succeeded++;
-		} catch (error) {
-			console.error("Failed to retry item:", item.id, error);
+		const { scheduled, unavailable } = await action();
+		if (scheduled > 0) {
+			const label = recheck ? "verification_recheck_scheduled" : "bulk_retry_success";
+			toastStore.success($t(`dashboard.queue.${label}`, { values: { count: scheduled } }));
+			await loadQueue();
 		}
+		if (unavailable > 0) {
+			const label = recheck ? "verification_recheck_unavailable" : "bulk_retry_unavailable";
+			toastStore.warning($t(`dashboard.queue.${label}`, { values: { count: unavailable } }));
+		}
+		if (scheduled === 0 && unavailable === 0) {
+			const label = recheck ? "no_failed_verification" : "no_failed_uploads";
+			toastStore.info($t(`dashboard.queue.${label}`));
+		}
+	} catch (error) {
+		const label = recheck ? "failed_to_recheck_verification" : "failed_to_retry_item";
+		const key = recheck ? `dashboard.queue.${label}` : `common.messages.${label}`;
+		toastStore.error($t(key), String(error));
+	} finally {
+		recovering = false;
 	}
+}
 
-	await loadQueue();
-	if (succeeded > 0) {
-		toastStore.success($t("dashboard.queue.bulk_retry_success", { values: { count: succeeded } }));
-	}
+function retryAllFailed() {
+	return scheduleRecovery(() => apiClient.retryFailedUploads(), false);
+}
+
+function recheckVerification(id?: string) {
+	return scheduleRecovery(() => apiClient.recheckVerification(id), true);
 }
 
 function getSortIcon(column: string) {
@@ -389,12 +396,16 @@ function truncate(message: string, max: number): string {
         </span>
       {/if}
 
-      <div class="flex items-center gap-2 ml-auto">
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <button class="btn btn-xs btn-ghost gap-1" onclick={retryAllFailed} disabled={recovering} title={$t("dashboard.queue.retry_all_failed")}>
+          <RotateCcw class="w-3.5 h-3.5" />
+          {$t("dashboard.queue.retry_all_failed")}
+        </button>
+        <button class="btn btn-xs btn-ghost gap-1" onclick={() => recheckVerification()} disabled={recovering} title={$t("dashboard.queue.recheck_verification")}>
+          <ShieldCheck class="w-3.5 h-3.5" />
+          {$t("dashboard.queue.recheck_verification")}
+        </button>
         {#if totalItems > 0}
-          <button class="btn btn-xs btn-ghost gap-1" onclick={retryAllFailed} title={$t("dashboard.queue.retry_all_failed")}>
-            <RotateCcw class="w-3.5 h-3.5" />
-            {$t("dashboard.queue.retry_all_failed")}
-          </button>
           <button class="btn btn-xs btn-ghost gap-1" onclick={clearCompleted} title={$t("dashboard.header.clear_completed")}>
             <Trash2 class="w-3.5 h-3.5" />
             {$t("dashboard.header.clear_completed")}
@@ -485,7 +496,7 @@ function truncate(message: string, max: number): string {
               {#if item.priority > 0}
                 <span class="badge badge-ghost badge-xs tabular-nums">P{item.priority}</span>
               {/if}
-              <QueueItemActions {item} onDownload={downloadNZB} onRetry={retryJob} onRemove={removeFromQueue} />
+              <QueueItemActions {item} onDownload={downloadNZB} onRetry={retryJob} onRecheck={recheckVerification} onRemove={removeFromQueue} />
             </div>
           </div>
         </div>
@@ -594,7 +605,7 @@ function truncate(message: string, max: number): string {
                 {/if}
               </td>
               <td class="text-right">
-                <QueueItemActions {item} onDownload={downloadNZB} onRetry={retryJob} onRemove={removeFromQueue} />
+                <QueueItemActions {item} onDownload={downloadNZB} onRetry={retryJob} onRecheck={recheckVerification} onRemove={removeFromQueue} />
               </td>
             </tr>
           {/each}

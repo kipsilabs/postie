@@ -20,6 +20,11 @@ export interface ArrInstance {
 	delete_after_upload: boolean;
 }
 
+export interface QueueRecoveryResult {
+	scheduled: number;
+	unavailable: number;
+}
+
 export class WebClient {
 	private ws: WebSocket | null = null;
 	private lastActivityAt = Date.now();
@@ -227,6 +232,18 @@ export class WebClient {
 
 	async retryJob(id: string): Promise<void> {
 		return this.post<void>(`/queue/${id}/retry`);
+	}
+
+	async retryFailedUploads(): Promise<QueueRecoveryResult> {
+		return this.post("/queue/retry-failed");
+	}
+
+	async recheckVerification(id?: string): Promise<QueueRecoveryResult> {
+		return this.post("/queue/recheck-verification", { id });
+	}
+
+	async resetNntpPoolMetrics(): Promise<backend.NntpPoolMetrics> {
+		return this.post("/metrics/nntp-pool/reset");
 	}
 
 	async cancelJob(id: string): Promise<void> {

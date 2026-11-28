@@ -358,3 +358,55 @@ async fn the_post_upload_script_runs_with_the_nzb_path_after_a_completed_upload(
     assert!(out.trim().ends_with(".nzb"), "{out}");
     web.stop().await;
 }
+
+#[tokio::test]
+async fn app_status_reports_the_same_version_as_the_binary() {
+    let fake = fake_nntp().await;
+    let dir = temp_dir("version");
+    let web = Web::start(&dir, &fake).await;
+    let status = web.get("/api/status").await;
+    let cli = std::process::Command::new(env!("CARGO_BIN_EXE_postie-web"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(cli.status.success());
+    let cli = String::from_utf8(cli.stdout).unwrap();
+    let version = cli.trim().strip_prefix("postie-web ").unwrap();
+    assert_eq!(status["version"], format!("v{version}"));
+    web.stop().await;
+}
+
+#[tokio::test]
+async fn sorted_error_filter_lists_failed_uploads_and_bulk_retry_empties_it() {
+    let fake = fake_nntp().await;
+    fake.set_post(PostMode::Reject(441));
+    let dir = temp_dir("bulk-retry");
+    let web = Web::start(&dir, &fake).await;
+    let error_path = "/api/queue?status=error&sortBy=filename&order=asc";
+    assert_eq!(web.get(error_path).await["totalItems"], 0);
+    web.upload(vec![
+        ("b.bin".into(), blob(2_000)),
+        ("a.bin".into(), blob(1_000)),
+    ])
+    .await;
+    web.wait_status("a.bin", "error", 60).await;
+    web.wait_status("b.bin", "error", 60).await;
+    let errors = web.get(error_path).await;
+    assert_eq!(errors["totalItems"], 2);
+    assert_eq!(errors["items"][0]["fileName"], "a.bin");
+
+    fake.set_post(PostMode::Accept);
+    let result: serde_json::Value = web
+        .post_json("/api/queue/retry-failed", &json!({}))
+        .await
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(result, json!({ "scheduled": 2, "unavailable": 0 }));
+    assert_eq!(web.get(error_path).await["totalItems"], 0);
+    web.wait_status("a.bin", "complete", 60).await;
+    web.wait_status("b.bin", "complete", 60).await;
+    web.stop().await;
+}

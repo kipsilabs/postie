@@ -97,8 +97,8 @@ impl UploadMeter {
         if n <= 0 {
             return;
         }
-        let t = (self.now)();
         let mut s = self.lock();
+        let t = (self.now)();
         s.first.get_or_insert(t);
         s.last = t;
         let sec = t as i64;
@@ -112,9 +112,13 @@ impl UploadMeter {
         s.buckets[idx] += n;
     }
 
+    pub fn reset(&self) {
+        *self.lock() = State::default();
+    }
+
     pub fn snapshot(&self) -> UploadSnapshot {
-        let t = (self.now)();
         let mut s = self.lock();
+        let t = (self.now)();
         Self::advance(&mut s, t as i64);
         let window: i64 = s.buckets.iter().sum();
         let mut snap = UploadSnapshot {
@@ -229,4 +233,19 @@ mod tests {
             "average {after_idle} should be near {real}"
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn resetting_upload_metrics_starts_a_new_measurement_window() {
+    let meter = UploadMeter::new();
+    meter.record(123);
+    assert_eq!(meter.snapshot().bytes_uploaded, 123);
+    meter.reset();
+    let reset = meter.snapshot();
+    assert_eq!(reset.bytes_uploaded, 0);
+    assert_eq!(reset.speed, 0.0);
+    assert_eq!(reset.avg_speed, 0.0);
+    meter.record(7);
+    assert_eq!(meter.snapshot().bytes_uploaded, 7);
 }

@@ -878,3 +878,111 @@ async fn a_deferred_cycle_waits_the_full_poll_interval_even_with_an_overdue_file
     assert_eq!(e.state("t", "f"), ts::STATE_UPLOADED, "deferred while busy");
     assert_eq!(e.svc.next_wait(), std::time::Duration::from_secs(15));
 }
+
+#[tokio::test(start_paused = true)]
+async fn sweep_waits_for_propagation_when_an_early_notification_was_dropped() {
+    use crate::poster::PostObserver;
+
+    let mut e = env(&["m0"]);
+    e.item("job", "pending_verification");
+    let mut file = e.file("t", "f", 1, "job");
+    file.posted_at = Some(Utc::now());
+    e.svc.cfg.propagation_delay = Duration::seconds(5);
+    let checker = Arc::new(early::EarlyChecker::with_capacity(
+        e.stater.clone(),
+        std::time::Duration::from_secs(5),
+        1,
+    ));
+    checker.posted("another-article", 0, None);
+    checker.posted("m0", 0, None);
+    assert!(checker.is_pending("another-article"));
+    assert!(!checker.is_pending("m0"));
+    e.svc.set_early_checker(checker);
+
+    let cancel = CancellationToken::new();
+    let verification = e.svc.verify_file(&cancel, &file);
+    tokio::pin!(verification);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_secs(4), &mut verification)
+            .await
+            .is_err()
+    );
+    assert_eq!(e.stater.calls.load(Ordering::SeqCst), 0);
+    e.stater.mark_present("m0");
+    verification.await.unwrap();
+    assert_eq!(e.stater.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(e.item_status("job"), STATUS_VERIFIED);
+}
+
+#[tokio::test]
+async fn manual_recheck_can_recover_a_completed_job_without_reposting() {
+    let e = env(&["m0"]);
+    e.item("job", STATUS_FAILED);
+    let file = e.file("t", "f", 1, "job");
+    e.store
+        .set_verification_state("t", "f", ts::STATE_VERIFICATION_FAILED, None, "missing")
+        .unwrap();
+    e.store
+        .add_failures(&[VerificationFailure {
+            transfer_id: file.transfer_id,
+            file_id: file.file_id,
+            message_id: "m0".into(),
+            state: ts::FAILURE_FAILED.into(),
+            next_attempt_at: e.now,
+            deferred_count: 3,
+            ..Default::default()
+        }])
+        .unwrap();
+
+    let result = e
+        .store
+        .recheck_failed_verification(Some("job"), e.now)
+        .unwrap();
+    assert_eq!(result.scheduled, 1);
+    assert_eq!(e.item_status("job"), "pending_verification");
+    let cancel = CancellationToken::new();
+    e.svc.process_due_failures(&cancel, e.now).await.unwrap();
+    assert!(e.reposter.reposted.lock().unwrap().is_empty());
+
+    e.stater.mark_present("m0");
+    e.svc
+        .process_due_failures(&cancel, e.now + Duration::minutes(1))
+        .await
+        .unwrap();
+    assert_eq!(e.item_status("job"), STATUS_VERIFIED);
+    assert!(e.reposter.reposted.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn bulk_verification_recheck_recovers_legacy_ids_and_reports_missing_data() {
+    let e = env(&[]);
+    e.item("legacy-job", STATUS_FAILED);
+    e.item("unavailable-job", STATUS_FAILED);
+    e.store
+        .add_failures(&[VerificationFailure {
+            transfer_id: "legacy-job".into(),
+            file_id: ts::LEGACY_FILE_ID.into(),
+            article_index: -1,
+            message_id: "legacy-id".into(),
+            state: ts::FAILURE_FAILED.into(),
+            next_attempt_at: e.now,
+            ..Default::default()
+        }])
+        .unwrap();
+
+    let result = e.store.recheck_failed_verification(None, e.now).unwrap();
+    assert_eq!((result.scheduled, result.unavailable), (1, 1));
+    assert_eq!(
+        e.store
+            .recheck_failed_verification(None, e.now)
+            .unwrap()
+            .scheduled,
+        0
+    );
+    e.svc
+        .process_due_failures(&CancellationToken::new(), e.now)
+        .await
+        .unwrap();
+    assert_eq!(e.item_status("legacy-job"), STATUS_VERIFIED);
+    assert_eq!(e.item_status("unavailable-job"), STATUS_FAILED);
+}

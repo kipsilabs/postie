@@ -54,20 +54,20 @@ export function formatTime(ms: number): string {
  * Format upload/download speed in bytes per second to human readable format
  */
 export function formatSpeed(bytesPerSecond: number): string {
-	if (bytesPerSecond <= 0) return "0 MB/s";
+	if (bytesPerSecond <= 0) return "0 MiB/s";
 
 	const mbPerSecond = bytesPerSecond / (1024 * 1024);
 
-	if (mbPerSecond >= 1000) {
-		return `${(mbPerSecond / 1000).toFixed(1)} GB/s`;
+	if (mbPerSecond >= 1024) {
+		return `${(mbPerSecond / 1024).toFixed(1)} GiB/s`;
 	}
 
 	if (mbPerSecond >= 1) {
-		return `${mbPerSecond.toFixed(1)} MB/s`;
+		return `${mbPerSecond.toFixed(1)} MiB/s`;
 	}
 
 	const kbPerSecond = bytesPerSecond / 1024;
-	return `${kbPerSecond.toFixed(1)} KB/s`;
+	return `${kbPerSecond.toFixed(1)} KiB/s`;
 }
 
 /**

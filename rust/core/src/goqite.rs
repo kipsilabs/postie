@@ -48,8 +48,18 @@ impl Queue {
 
     /// Enqueues `body` (visible after `delay`) and returns its id (`m_` + 32 hex characters).
     pub fn send(&self, body: &[u8], delay: Duration, priority: i64) -> rusqlite::Result<String> {
+        self.send_in(&self.db.lock(), body, delay, priority)
+    }
+
+    pub(crate) fn send_in(
+        &self,
+        conn: &rusqlite::Connection,
+        body: &[u8],
+        delay: Duration,
+        priority: i64,
+    ) -> rusqlite::Result<String> {
         let timeout = fmt(Utc::now() + delay.max(Duration::zero()));
-        self.db.lock().query_row("insert into goqite (queue, body, timeout, priority) values (?1, ?2, ?3, ?4) returning id", params![self.name, body, timeout, priority], |r| r.get(0))
+        conn.query_row("insert into goqite (queue, body, timeout, priority) values (?1, ?2, ?3, ?4) returning id", params![self.name, body, timeout, priority], |r| r.get(0))
     }
 
     /// The best visible message, or `None`. Atomic: one UPDATE ... RETURNING.
