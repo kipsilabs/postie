@@ -1,8 +1,11 @@
 {
 	"metrics": {
 		"title": "Métricas del Pool de Conexiones",
-		"description": "Métricas de rendimiento y conexión en tiempo real para tu pool de conexiones",
+		"description": "Datos de artículos codificados enviados por el motor de carga, incluidos los reenvíos. La media abarca los segundos con tráfico de carga. Los errores del grupo incluyen fallos de conexión, POST y STAT.",
 		"auto_refresh": "Auto-actualizar",
+		"reset": "Restablecer métricas",
+		"reset_success": "Métricas restablecidas",
+		"reset_failed": "No se pudieron restablecer las métricas",
 		"refresh": "Actualizar",
 		"error_loading": "Error al cargar métricas",
 		"error_title": "No se pueden cargar las métricas",
@@ -29,7 +32,7 @@
 			"weekly": "Historial Semanal"
 		},
 		"active_connections": "Conexiones Activas",
-		"total_errors": "Total de Errores",
+		"total_errors": "Errores del grupo NNTP",
 		"missing": "Faltantes",
 		"errors": "Errores",
 		"connections": "Conexiones",
@@ -37,8 +40,8 @@
 		"nntp_servers": "Servidores NNTP",
 		"server_host": "Host del Servidor",
 		"upload_speed": "Velocidad de Subida",
-		"avg_upload_speed": "Promedio",
-		"uploaded": "Subido",
+		"avg_upload_speed": "Media durante la carga",
+		"uploaded": "Datos de artículos enviados",
 		"articles_posted": "Artículos Publicados"
 	},
 	"logs": {

@@ -323,3 +323,103 @@ async fn a_folder_of_a_thousand_small_files_uploads_with_par2_and_downloads_back
     par2_verify_and_repair(&dir.join("dl"), &decoded, &files);
     web.stop().await;
 }
+
+#[tokio::test]
+async fn rechecking_failed_verification_preserves_the_nzb_and_does_not_repost() {
+    let fake = fake_nntp().await;
+    fake.set_stat(StatMode::Missing);
+    let dir = temp_dir("rt-recheck");
+    let mut cfg = config(&dir, &fake, "none", false);
+    cfg.post_check.max_repost = 0;
+    cfg.post_check.deferred_max_retries = 1;
+    let web = Web::start_with(&dir, cfg).await;
+    add(&web, &write_sources(&dir, &sized(&[("late.bin", 1_000)])));
+
+    let item = wait("verification failure", 30, || async {
+        web.queue_items()
+            .await
+            .into_iter()
+            .find(|item| item["verificationStatus"] == "verification_failed")
+    })
+    .await;
+    assert_eq!(item["status"], "complete");
+    let nzb = PathBuf::from(item["nzbPath"].as_str().unwrap());
+    let original_nzb = std::fs::read(&nzb).unwrap();
+    let posts = fake.posts();
+    fake.set_stat(StatMode::Stored);
+    let result: Value = web
+        .post_json(
+            "/api/queue/recheck-verification",
+            &serde_json::json!({ "id": item["id"] }),
+        )
+        .await
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        result,
+        serde_json::json!({ "scheduled": 1, "unavailable": 0 })
+    );
+    wait("successful recheck", 30, || async {
+        web.queue_items()
+            .await
+            .into_iter()
+            .find(|item| item["verificationStatus"] == "verified")
+    })
+    .await;
+    assert_eq!(fake.posts(), posts);
+    assert_eq!(std::fs::read(nzb).unwrap(), original_nzb);
+    web.stop().await;
+}
+
+#[tokio::test]
+async fn resetting_metrics_keeps_the_queue_and_counts_only_subsequent_uploads() {
+    use postie_core::processor::runner::PoolManager;
+
+    let fake = fake_nntp().await;
+    let dir = temp_dir("rt-metrics-reset");
+    let web = Web::start_with(&dir, config(&dir, &fake, "none", false)).await;
+    add(&web, &write_sources(&dir, &sized(&[("first.bin", 1_000)])));
+    complete_and_verified(&web, 1, 30).await;
+    let pool = web.app.pool_manager().unwrap();
+    fake.set_stat(StatMode::Code(500));
+    assert!(
+        pool.upload_pool()
+            .unwrap()
+            .stat("probe@example")
+            .await
+            .is_err()
+    );
+    fake.set_stat(StatMode::Stored);
+    let health_errors = pool.provider_health().unwrap()[0].errors;
+    assert!(health_errors > 0);
+    let before = web.get("/api/metrics/nntp-pool").await;
+    assert!(before["bytesUploaded"].as_i64().unwrap() > 0);
+    assert_eq!(before["articlesPosted"], 1);
+
+    let reset: Value = web
+        .post_json("/api/metrics/nntp-pool/reset", &serde_json::json!({}))
+        .await
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(reset["bytesUploaded"], 0);
+    assert_eq!(reset["articlesPosted"], 0);
+    assert_eq!(reset["providers"][0]["bytesUploaded"], 0);
+    assert_eq!(reset["providers"][0]["articlesPosted"], 0);
+    assert_eq!(reset["totalErrors"], 0);
+    assert_eq!(pool.provider_health().unwrap()[0].errors, health_errors);
+    assert_eq!(web.queue_items().await.len(), 1);
+
+    add(&web, &write_sources(&dir, &sized(&[("second.bin", 1_000)])));
+    complete_and_verified(&web, 2, 30).await;
+    let after = web.get("/api/metrics/nntp-pool").await;
+    assert_eq!(after["articlesPosted"], 1);
+    assert_eq!(after["providers"][0]["articlesPosted"], 1);
+    assert!(after["bytesUploaded"].as_i64().unwrap() > 0);
+    web.stop().await;
+}

@@ -1,16 +1,17 @@
 <script lang="ts">
 import { t } from "$lib/i18n";
 import type { backend } from "$lib/api/models";
-import { Download, RotateCcw, Trash2 } from "lucide-svelte";
+import { Download, RotateCcw, ShieldCheck, Trash2 } from "lucide-svelte";
 
 interface Props {
 	item: backend.QueueItem;
 	onDownload: (id: string) => void;
 	onRetry: (id: string) => void;
+	onRecheck: (id: string) => void;
 	onRemove: (id: string) => void;
 }
 
-let { item, onDownload, onRetry, onRemove }: Props = $props();
+let { item, onDownload, onRetry, onRecheck, onRemove }: Props = $props();
 </script>
 
 <div class="flex items-center justify-end gap-0.5">
@@ -23,6 +24,16 @@ let { item, onDownload, onRetry, onRemove }: Props = $props();
 		>
 			<Download class="w-4 h-4" />
 		</button>
+		{#if item.verificationStatus === "verification_failed"}
+			<button
+				class="btn btn-ghost btn-square btn-xs"
+				onclick={() => onRecheck(item.id)}
+				title={$t("dashboard.queue.recheck_verification")}
+				aria-label={$t("dashboard.queue.recheck_verification")}
+			>
+				<ShieldCheck class="w-4 h-4" />
+			</button>
+		{/if}
 	{/if}
 	{#if item.status === "error"}
 		<button

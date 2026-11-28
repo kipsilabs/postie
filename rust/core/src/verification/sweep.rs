@@ -26,6 +26,13 @@ enum Stop {
     Unanswered(String),
 }
 
+#[derive(Default)]
+struct SweepResult {
+    unresolved: Vec<ArticleRecord>,
+    check_errors: i64,
+    last_check_error: String,
+}
+
 impl Service {
     /// First check for every file whose check is due, up to `limit`, [`FILE_PARALLELISM`] at a
     /// time. A failure on one file is logged and does not abort the batch. Returns the number
@@ -81,13 +88,13 @@ impl Service {
                 ("articles", tf.article_count.into()),
             ],
         );
-        let missing = match self.sweep(cancel, tf, &mut reader).await {
+        let result = match self.sweep(cancel, tf, &mut reader).await {
             Ok(m) => m,
             Err(Stop::Canceled) => return Err(VerifyError::Canceled),
             Err(Stop::Manifest(e)) => return self.defer_file_check(tf, &e).await,
             Err(Stop::Unanswered(e)) => return self.retry_unanswered(tf, &e),
         };
-        if missing.is_empty() {
+        if result.unresolved.is_empty() {
             self.store.set_verification_state(
                 &tf.transfer_id,
                 &tf.file_id,
@@ -105,7 +112,7 @@ impl Service {
             self.finalize_transfer(&tf.transfer_id).await;
             return Ok(());
         }
-        self.record_misses(tf, &missing)
+        self.record_misses(tf, &result)
     }
 
     /// Checks every record, keeping up to the stater's window of STATs in flight. Articles the
@@ -118,16 +125,24 @@ impl Service {
         cancel: &CancellationToken,
         tf: &TransferFile,
         reader: &mut Reader,
-    ) -> std::result::Result<Vec<ArticleRecord>, Stop> {
+    ) -> std::result::Result<SweepResult, Stop> {
         let live = LiveGuard {
             live: &self.live,
             key: (tf.transfer_id.clone(), tf.file_id.clone()),
         };
         live.set(0, 0);
+        // The early queue can drop a notification. The transfer completion timestamp is
+        // a conservative deadline for any article whose early check did not confirm it.
+        let fallback_due = self.early.as_ref().and(tf.posted_at).and_then(|posted| {
+            let wait = (posted + self.cfg.propagation_delay - self.now())
+                .to_std()
+                .unwrap_or_default();
+            (!wait.is_zero()).then(|| tokio::time::Instant::now() + wait)
+        });
         let window = self.stater.window().max(1);
         let mut inflight = FuturesUnordered::new();
-        let mut missing: Vec<ArticleRecord> = Vec::new();
-        let (mut checked, mut answered, mut errored) = (0i64, 0i64, 0i64);
+        let mut result = SweepResult::default();
+        let (mut checked, mut answered) = (0i64, 0i64);
         let mut exhausted = false;
         let mut reported = 0i64;
         loop {
@@ -154,6 +169,11 @@ impl Service {
                             {
                                 return (rec, Ok(false));
                             }
+                            if let Some(due) = fallback_due
+                                && due > tokio::time::Instant::now()
+                            {
+                                tokio::time::sleep_until(due).await;
+                            }
                             let r = stater.stat(&rec.message_id).await;
                             (rec, r)
                         });
@@ -166,7 +186,7 @@ impl Service {
             // also once every record is read: confirmed articles are counted without a STAT, and the
             // sweep may now wait a while on the last ones still being checked during upload
             if checked - reported >= PROGRESS_EVERY || (exhausted && checked != reported) {
-                live.set(checked, missing.len() as i64);
+                live.set(checked, result.unresolved.len() as i64);
                 reported = checked;
             }
             let next = tokio::select! {
@@ -179,21 +199,23 @@ impl Service {
                 Ok(false) => answered += 1,
                 Ok(true) => {
                     answered += 1;
-                    missing.push(rec);
+                    result.unresolved.push(rec);
                 }
-                Err(_) => {
-                    errored += 1;
-                    missing.push(rec);
+                Err(e) => {
+                    result.check_errors += 1;
+                    result.last_check_error = e;
+                    result.unresolved.push(rec);
                 }
             }
         }
-        if answered == 0 && errored > 0 {
+        if answered == 0 && result.check_errors > 0 {
             return Err(Stop::Unanswered(format!(
-                "every STAT check failed ({errored} articles)"
+                "every STAT check failed ({} articles): {}",
+                result.check_errors, result.last_check_error,
             )));
         }
-        missing.sort_by_key(|r| r.index);
-        Ok(missing)
+        result.unresolved.sort_by_key(|r| r.index);
+        Ok(result)
     }
 
     /// Reschedules the first check after the base backoff, keeping the file `uploaded` and its
@@ -215,9 +237,11 @@ impl Service {
     }
 
     /// Persists a sweep's misses for durable re-posting/rechecking and leaves the file `verifying`.
-    fn record_misses(&self, tf: &TransferFile, missing: &[ArticleRecord]) -> Result<()> {
-        let next = self.now() + self.cfg.propagation_delay;
-        let failures: Vec<VerificationFailure> = missing
+    fn record_misses(&self, tf: &TransferFile, result: &SweepResult) -> Result<()> {
+        let now = self.now();
+        let next = now + self.cfg.propagation_delay;
+        let failures: Vec<VerificationFailure> = result
+            .unresolved
             .iter()
             .map(|rec| VerificationFailure {
                 transfer_id: tf.transfer_id.clone(),
@@ -233,10 +257,22 @@ impl Service {
         // one transaction instead of a commit per missing article, off the async worker thread
         crate::blocking::in_place(|| self.store.add_failures(&failures))?;
         crate::logx::warn(
-            "Articles missing after upload; they will be rechecked and re-posted",
+            "Some articles could not be confirmed after upload",
             &[
                 ("file", file_name(&tf.source_path).into()),
-                ("missing", missing.len().into()),
+                ("transfer", tf.transfer_id.clone().into()),
+                (
+                    "missing",
+                    (result.unresolved.len() as i64 - result.check_errors).into(),
+                ),
+                ("statErrors", result.check_errors.into()),
+                ("lastStatError", result.last_check_error.clone().into()),
+                (
+                    "secondsSinceUpload",
+                    tf.posted_at
+                        .map(|posted| (now - posted).num_seconds())
+                        .into(),
+                ),
                 ("articles", tf.article_count.into()),
             ],
         );

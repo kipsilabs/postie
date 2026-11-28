@@ -11,7 +11,7 @@ mod list;
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, NaiveDate, SecondsFormat, TimeZone, Utc};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 pub use legacy::PendingArticleCheck;
@@ -28,6 +28,12 @@ pub const STATUS_COMPLETE: &str = "complete";
 pub const STATUS_ERROR: &str = "error";
 
 const QUEUE_NAME: &str = "file_jobs";
+
+#[derive(Default, Serialize)]
+pub struct UploadRetryResult {
+    pub scheduled: usize,
+    pub unavailable: usize,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum QueueError {
@@ -460,9 +466,9 @@ impl Queue {
 
     /// Moves an errored job back to the main queue with its retry count reset.
     pub fn retry_errored_job(&self, id: &str) -> Result<()> {
-        let data: Option<Vec<u8>> = self
-            .db
-            .lock()
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let data: Option<Vec<u8>> = tx
             .query_row(
                 "SELECT job_data FROM errored_items WHERE id = ?1",
                 params![id],
@@ -472,14 +478,53 @@ impl Queue {
         let Some(data) = data else {
             return msg(format!("errored item not found: {id}"));
         };
-        let mut job: FileJob = serde_json::from_slice(&data)
+        let job: FileJob = serde_json::from_slice(&data)
             .map_err(|e| QueueError::Msg(format!("failed to unmarshal job data: {e}")))?;
+        self.requeue_errored_job(&tx, id, job)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn retry_all_errored_jobs(&self) -> Result<UploadRetryResult> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let failed = {
+            let mut stmt =
+                tx.prepare("SELECT id, job_data FROM errored_items ORDER BY created_at, id")?;
+            stmt.query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut result = UploadRetryResult::default();
+        for (id, data) in failed {
+            let Ok(job) = serde_json::from_slice(&data) else {
+                result.unavailable += 1;
+                continue;
+            };
+            self.requeue_errored_job(&tx, &id, job)?;
+            result.scheduled += 1;
+        }
+        tx.commit()?;
+        Ok(result)
+    }
+
+    fn requeue_errored_job(
+        &self,
+        tx: &rusqlite::Connection,
+        id: &str,
+        mut job: FileJob,
+    ) -> Result<()> {
         job.retry_count = 0;
-        self.readd_job(&job)
+        self.q
+            .send_in(
+                tx,
+                &serde_json::to_vec(&job)?,
+                Duration::zero(),
+                job.priority,
+            )
             .map_err(|e| QueueError::Msg(format!("failed to re-add job to queue: {e}")))?;
-        self.db
-            .lock()
-            .execute("DELETE FROM errored_items WHERE id = ?1", params![id])
+        tx.execute("DELETE FROM errored_items WHERE id = ?1", params![id])
             .map_err(|e| QueueError::Msg(format!("failed to delete errored item: {e}")))?;
         Ok(())
     }

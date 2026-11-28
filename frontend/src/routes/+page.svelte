@@ -292,7 +292,7 @@ async function handleUpload() {
     </div>
 
     <p class="text-center text-xs text-base-content/65 tabular-nums">
-      Postie v{__APP_VERSION__}{#if __GIT_COMMIT__ !== "unknown"} ({__GIT_COMMIT__.slice(0, 7)}){/if}
+      Postie{#if $appStatus?.version} {$appStatus.version}{/if}{#if __GIT_COMMIT__ !== "unknown"} ({__GIT_COMMIT__.slice(0, 7)}){/if}
     </p>
   </div>
 </div>

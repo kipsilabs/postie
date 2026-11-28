@@ -166,6 +166,7 @@ pub struct App {
     me: Mutex<Weak<App>>,
     web_mode: std::sync::atomic::AtomicBool,
     stats_cache: Mutex<api::StatsCache>,
+    metrics_lock: Mutex<()>,
 }
 
 fn valid_server_count(c: &ConfigData) -> usize {
@@ -206,6 +207,7 @@ impl App {
             me: Mutex::new(Weak::new()),
             web_mode: std::sync::atomic::AtomicBool::new(false),
             stats_cache: Mutex::new(api::StatsCache::default()),
+            metrics_lock: Mutex::new(()),
         });
         *lock(&app.me) = Arc::downgrade(&app);
         crate::logx::info(
@@ -1082,6 +1084,19 @@ impl App {
             ),
             None => (false, 0, 0),
         };
+        let version = std::env::var("POSTIE_VERSION")
+            .ok()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                option_env!("POSTIE_VERSION")
+                    .unwrap_or(env!("CARGO_PKG_VERSION"))
+                    .to_string()
+            });
+        let version = if version.starts_with(|c: char| c.is_ascii_digit()) {
+            format!("v{version}")
+        } else {
+            version
+        };
         AppStatus {
             has_config: cfg.is_some(),
             config_path: path.to_string_lossy().into_owned(),
@@ -1094,10 +1109,7 @@ impl App {
             valid_server_count: valid,
             config_valid: has_servers && valid > 0,
             needs_configuration: !has_servers || valid == 0,
-            version: std::env::var("POSTIE_VERSION")
-                .ok()
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| option_env!("POSTIE_VERSION").unwrap_or("dev").to_string()),
+            version,
         }
     }
 
@@ -1216,6 +1228,37 @@ impl App {
         q.retry_errored_job(id).map_err(|e| e.to_string())?;
         self.emit("queue:updated", None);
         Ok(())
+    }
+
+    pub fn retry_failed_uploads(&self) -> Result<crate::queue::UploadRetryResult, String> {
+        let queue = self.queue().ok_or("queue is not available")?;
+        let result = queue.retry_all_errored_jobs().map_err(|e| e.to_string())?;
+        if result.scheduled > 0 {
+            lock(&self.stats_cache).0 = None;
+            self.emit("queue-updated", None);
+        }
+        Ok(result)
+    }
+
+    pub fn recheck_failed_verification(
+        &self,
+        id: Option<&str>,
+    ) -> Result<crate::transferstore::VerificationRecheckResult, String> {
+        let processor = self.processor().ok_or("verification is not available")?;
+        let runtime = processor.runtime().ok_or("verification is not available")?;
+        let store = runtime
+            .transfer_store()
+            .filter(|_| runtime.durable_verification_enabled())
+            .ok_or("verification is not available")?;
+        let result = store
+            .recheck_failed_verification(id, chrono::Utc::now())
+            .map_err(|e| e.to_string())?;
+        if result.scheduled > 0 {
+            runtime.wake_verification();
+            lock(&self.stats_cache).0 = None;
+            self.emit("queue-updated", None);
+        }
+        Ok(result)
     }
 
     pub fn retry_script(&self, id: &str) -> Result<(), String> {

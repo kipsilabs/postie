@@ -85,7 +85,7 @@ pub struct NntpProviderMetrics {
     pub max_connections: i64,
     pub available_slots: i64,
     pub total_errors: i64,
-    /// Article bytes this provider accepted (`240`) since the pool started.
+    /// Article bytes this provider accepted (`240`) since the pool started or metrics were reset.
     pub bytes_uploaded: i64,
     pub articles_posted: i64,
     /// `STAT` answers of `430` (verification found the article missing).
@@ -582,6 +582,30 @@ impl App {
     // ---- metrics ----
 
     pub fn get_nntp_pool_metrics(&self) -> Result<NntpPoolMetrics, String> {
+        let _guard = lock(&self.metrics_lock);
+        self.nntp_pool_metrics_snapshot()
+    }
+
+    pub fn reset_nntp_pool_metrics(&self) -> Result<NntpPoolMetrics, String> {
+        let _guard = lock(&self.metrics_lock);
+        let (pool, processor) = {
+            let state = lock(&self.state);
+            (state.pool.clone(), state.processor.clone())
+        };
+        if let Some(pool) = pool {
+            pool.reset_metrics();
+        }
+        if let Some(engine) = processor
+            .as_ref()
+            .and_then(|processor| processor.runtime())
+            .and_then(|runtime| runtime.upload_engine())
+        {
+            engine.upload_meter().reset();
+        }
+        self.nntp_pool_metrics_snapshot()
+    }
+
+    fn nntp_pool_metrics_snapshot(&self) -> Result<NntpPoolMetrics, String> {
         let now = rfc3339_secs(Utc::now());
         let empty = NntpPoolMetrics {
             timestamp: now.clone(),

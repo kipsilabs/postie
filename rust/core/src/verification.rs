@@ -683,7 +683,8 @@ impl Service {
             return;
         }
         // Confirmed missing: re-post while budget remains and a source exists.
-        if f.repost_count < self.cfg.max_reposts
+        if !f.stat_only
+            && f.repost_count < self.cfg.max_reposts
             && let Some(rec) = records.get(&RecordKey(
                 f.transfer_id.clone(),
                 f.file_id.clone(),
@@ -735,7 +736,7 @@ impl Service {
         if f.deferred_count >= self.cfg.max_deferred_checks {
             f.state = ts::FAILURE_FAILED.into();
             f.next_attempt_at = now;
-            f.last_error = "exhausted deferred rechecks".into();
+            f.last_error = "NNTP STAT returned 430 through the last deferred recheck".into();
         } else {
             f.state = ts::FAILURE_PENDING.into();
             f.next_attempt_at = now + self.backoff(f.deferred_count - 1);
@@ -827,6 +828,26 @@ impl Service {
             return;
         };
         if failed > 0 {
+            let posted_at = self
+                .store
+                .get_file(transfer_id, file_id)
+                .ok()
+                .flatten()
+                .and_then(|file| file.posted_at);
+            crate::logx::warn(
+                "Articles still missing after the last verification recheck",
+                &[
+                    ("transfer", transfer_id.into()),
+                    ("fileId", file_id.into()),
+                    ("missing", failed.into()),
+                    (
+                        "secondsSinceUpload",
+                        posted_at
+                            .map(|posted| (self.now() - posted).num_seconds())
+                            .into(),
+                    ),
+                ],
+            );
             let _ = self.store.set_verification_state(
                 transfer_id,
                 file_id,
@@ -853,7 +874,7 @@ impl Service {
     ) -> HashMap<RecordKey, ArticleRecord> {
         let mut needed: HashMap<(String, String), HashSet<i64>> = HashMap::new();
         for f in failures {
-            if f.repost_count >= self.cfg.max_reposts || f.article_index < 0 {
+            if f.stat_only || f.repost_count >= self.cfg.max_reposts || f.article_index < 0 {
                 continue;
             }
             needed

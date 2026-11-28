@@ -43,8 +43,7 @@ fn go_queue() -> Queue {
     Queue::without_recovery(db)
 }
 
-/// Every listing the Go queue produced over the same database (all sort/filter/status combinations,
-/// including those where Go's own SQL fails) must come out identically.
+/// Preserve the Go results for working queries and accept the filtered sorts that Go rejected.
 #[test]
 fn listings_match_what_go_produced_over_the_same_database() {
     let oracle: Value =
@@ -65,19 +64,15 @@ fn listings_match_what_go_produced_over_the_same_database() {
             ),
             (None, Some(_)) => {
                 errors += 1;
-                assert!(
-                    got.is_err(),
-                    "Go failed but Rust succeeded for {}",
-                    c["params"]
-                );
+                let page = got.unwrap();
+                let status = c["params"]["status"].as_str().unwrap();
+                assert!(!page.items.is_empty());
+                assert!(page.items.iter().all(|item| item.status == status));
             }
             _ => unreachable!(),
         }
     }
-    assert!(
-        errors == 2,
-        "the invalid sort columns must fail like Go ({errors})"
-    );
+    assert_eq!(errors, 2);
 }
 
 #[test]
@@ -865,4 +860,36 @@ fn peek_shows_the_job_receive_would_take_without_claiming_it() {
     );
     // the received job is no longer visible; the next one is
     assert_eq!(q.peek_file().unwrap().unwrap().job.path, "/low");
+}
+
+#[test]
+fn error_filter_supports_filename_and_status_sorts() {
+    let q = queue();
+    q.add_file("/files/a.rar", 1).unwrap();
+    let job = q.receive_file().unwrap().unwrap();
+    q.mark_as_error(&job.msg_id, &job.job, "failed").unwrap();
+    for sort_by in ["filename", "status"] {
+        let result = q
+            .get_queue_items(PaginationParams {
+                status: "error".into(),
+                sort_by: sort_by.into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(result.items[0].file_name, "a.rar");
+    }
+}
+
+#[test]
+fn bulk_retry_covers_more_than_one_api_page() {
+    let q = queue();
+    for i in 0..101 {
+        q.add_file(&format!("/files/{i}.rar"), 1).unwrap();
+        let job = q.receive_file().unwrap().unwrap();
+        q.mark_as_error(&job.msg_id, &job.job, "failed").unwrap();
+    }
+    let result = q.retry_all_errored_jobs().unwrap();
+    assert_eq!((result.scheduled, result.unavailable), (101, 0));
+    assert_eq!(n(&q, "goqite"), 101);
+    assert_eq!(q.retry_all_errored_jobs().unwrap().scheduled, 0);
 }

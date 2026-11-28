@@ -15,6 +15,7 @@ import type { backend } from "$lib/api/models";
 
 let metrics = $state<backend.NntpPoolMetrics | null>(null);
 let loading = $state(true);
+let resetting = $state(false);
 let error = $state<string | null>(null);
 let transferMetrics = $state<backend.TransferRuntimeMetrics | null>(null);
 let transferInterval: ReturnType<typeof setInterval> | undefined;
@@ -41,7 +42,7 @@ async function loadTransferMetrics() {
 }
 
 function applyMetricsEvent(data: unknown) {
-	if (!data) return;
+	if (!data || resetting) return;
 	metrics = data as NntpPoolMetricsEvent;
 	error = null;
 }
@@ -65,11 +66,24 @@ async function loadMetrics(showLoading = true) {
 	}
 }
 
+async function resetMetrics() {
+	resetting = true;
+	try {
+		metrics = await apiClient.resetNntpPoolMetrics();
+		error = null;
+		toastStore.success($t("metrics.reset_success"));
+	} catch (err) {
+		toastStore.error($t("metrics.reset_failed"), String(err));
+	} finally {
+		resetting = false;
+	}
+}
+
 function formatBytes(bytes: number): string {
 	if (bytes === 0) return "0 B";
 	const k = 1024;
-	const sizes = ["B", "KB", "MB", "GB", "TB"];
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
+	const sizes = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+	const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
 	return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
@@ -119,7 +133,7 @@ $effect(() => {
 		<button
 			class="btn btn-sm btn-ghost"
 			onclick={() => loadMetrics(true)}
-			disabled={loading}
+			disabled={loading || resetting}
 		>
 			{#if loading}
 				<span class="loading loading-spinner loading-xs"></span>
@@ -127,6 +141,9 @@ $effect(() => {
 				<RotateCw class="h-4 w-4" />
 			{/if}
 			{$t('metrics.refresh')}
+		</button>
+		<button class="btn btn-sm btn-ghost" onclick={resetMetrics} disabled={loading || resetting || !metrics}>
+			{$t("metrics.reset")}
 		</button>
 	</div>
 {/snippet}

@@ -2,8 +2,11 @@
 	"metrics": {
 		"missing": "Manquants",
 		"title": "Métriques du Pool de Connexions",
-		"description": "Métriques de performance et de connexion en temps réel pour votre pool de connexions",
+		"description": "Données d’articles encodées envoyées par le moteur, renvois inclus. La moyenne couvre les secondes avec du trafic sortant. Les erreurs du pool comprennent les échecs de connexion, POST et STAT.",
 		"auto_refresh": "Actualisation automatique",
+		"reset": "Réinitialiser les mesures",
+		"reset_success": "Mesures réinitialisées",
+		"reset_failed": "Impossible de réinitialiser les mesures",
 		"refresh": "Actualiser",
 		"error_loading": "Échec du chargement des métriques",
 		"error_title": "Impossible de charger les métriques",
@@ -38,7 +41,7 @@
 		"total_acquires": "Total des Acquisitions",
 		"total_articles": "Articles Récupérés",
 		"avg_wait_time": "Temps d'Attente Moyen",
-		"total_errors": "Total des Erreurs",
+		"total_errors": "Erreurs du pool NNTP",
 		"data_transfer": "Transfert de Données",
 		"total_downloaded": "Total Téléchargé",
 		"total_uploaded": "Total Uploadé",
@@ -67,8 +70,8 @@
 		"server_host": "Hôte du Serveur",
 		"data_posted": "Données Publiées",
 		"connection_age": "Âge de Connexion",
-		"avg_upload_speed": "Moyenne",
-		"uploaded": "Envoyé"
+		"avg_upload_speed": "Moyenne en cours d’envoi",
+		"uploaded": "Données d’articles envoyées"
 	},
 	"logs": {
 		"search_placeholder": "Filtrer les journaux",

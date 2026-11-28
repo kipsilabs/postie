@@ -215,14 +215,23 @@ impl Manager {
 
     /// Per-provider counters of the upload pool.
     pub fn metrics(&self) -> Result<Vec<postie_nntp::pool::StatsSnapshot>, String> {
+        Ok(self.upload_pool_for_metrics()?.reported_stats())
+    }
+
+    fn upload_pool_for_metrics(&self) -> Result<Arc<Client>, String> {
         let s = self.read();
         if s.closed {
             return Err("connection pool manager has been closed".into());
         }
         s.upload
-            .as_ref()
-            .map(|u| u.stats())
+            .clone()
             .ok_or_else(|| "connection pool is not available".into())
+    }
+
+    pub fn reset_metrics(&self) {
+        if let Some(upload) = self.read().upload.as_ref() {
+            upload.reset_reported_stats();
+        }
     }
 
     /// Gracefully shuts down both pools; idempotent.
@@ -262,8 +271,10 @@ impl PoolManager for Manager {
     }
 
     fn provider_health(&self) -> Result<Vec<ProviderHealth>, String> {
+        // Availability compares cumulative errors across polls, independently of dashboard resets.
         Ok(self
-            .metrics()?
+            .upload_pool_for_metrics()?
+            .stats()
             .into_iter()
             .map(|s| ProviderHealth {
                 name: s.name,

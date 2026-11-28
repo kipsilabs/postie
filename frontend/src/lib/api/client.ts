@@ -4,7 +4,7 @@
 import { isTauri, tauriInvoke } from "./tauri";
 import { browser } from "$app/environment";
 import type { backend, config, processor, watcher } from "$lib/api/models";
-import type { ArrInstance, WebClient } from "./web-client";
+import type { ArrInstance, QueueRecoveryResult, WebClient } from "./web-client";
 export type { ArrInstance };
 
 function isWebEnvironment(): boolean {
@@ -125,6 +125,21 @@ export class UnifiedClient {
 		}
 
 		throw new Error("No client available");
+	}
+
+	async retryFailedUploads(): Promise<QueueRecoveryResult> {
+		await this.initialize();
+		return (await getWebClient()).retryFailedUploads();
+	}
+
+	async recheckVerification(id?: string): Promise<QueueRecoveryResult> {
+		await this.initialize();
+		return (await getWebClient()).recheckVerification(id);
+	}
+
+	async resetNntpPoolMetrics(): Promise<backend.NntpPoolMetrics> {
+		await this.initialize();
+		return (await getWebClient()).resetNntpPoolMetrics();
 	}
 
 	async cancelJob(id: string): Promise<void> {

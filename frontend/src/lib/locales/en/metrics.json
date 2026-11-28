@@ -1,8 +1,11 @@
 {
 	"metrics": {
 		"title": "Connection Pool Metrics",
-		"description": "Real-time performance and connection metrics for your connection pool",
+		"description": "Encoded article payload posted by the upload engine, including reposts. The average covers seconds with upload traffic. Pool errors include failed connection, POST, and STAT operations.",
 		"auto_refresh": "Auto-refresh",
+		"reset": "Reset metrics",
+		"reset_success": "Metrics reset",
+		"reset_failed": "Could not reset metrics",
 		"refresh": "Refresh",
 		"error_loading": "Failed to load metrics",
 		"error_title": "Unable to load metrics",
@@ -29,7 +32,7 @@
 			"weekly": "Weekly History"
 		},
 		"active_connections": "Active Connections",
-		"total_errors": "Total Errors",
+		"total_errors": "NNTP pool errors",
 		"missing": "Missing",
 		"errors": "Errors",
 		"connections": "Connections",
@@ -37,8 +40,8 @@
 		"nntp_servers": "NNTP Servers",
 		"server_host": "Server Host",
 		"upload_speed": "Upload Speed",
-		"avg_upload_speed": "Avg",
-		"uploaded": "Uploaded",
+		"avg_upload_speed": "Average while uploading",
+		"uploaded": "Article payload uploaded",
 		"articles_posted": "Articles Posted"
 	},
 	"logs": {

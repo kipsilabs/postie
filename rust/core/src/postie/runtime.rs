@@ -171,6 +171,21 @@ impl Runtime {
         let mut early_checker = None;
         if let (Some(store), Some(upload)) = (&deps.store, &deps.upload) {
             let verify = deps.verify.clone().unwrap_or_else(|| upload.clone());
+            let verifier_hosts: Vec<_> = if shared {
+                cfg.upload_servers()
+            } else {
+                cfg.verify_servers()
+            }
+            .into_iter()
+            .map(|server| format!("{}:{}", server.host, server.port))
+            .collect();
+            crate::logx::info(
+                "Configured article verification providers",
+                &[
+                    ("sharedPool", shared.into()),
+                    ("providers", verifier_hosts.into()),
+                ],
+            );
             let reposter = Reposter::new(
                 Some(upload.clone()),
                 upload_engine.clone().unwrap_or_else(|| {

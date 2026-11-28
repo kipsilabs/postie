@@ -68,6 +68,11 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "011_add_goqite_job_columns.sql",
         include_str!("../migrations/011_add_goqite_job_columns.sql"),
     ),
+    (
+        12,
+        "012_add_verification_recheck_mode.sql",
+        include_str!("../migrations/012_add_verification_recheck_mode.sql"),
+    ),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -333,6 +338,8 @@ mod tests {
         assert!(r.table_exists("transfer_files").unwrap() && !r.table_exists("web_admin").unwrap());
         r.migrate_up().unwrap();
         r.migrate_up().unwrap(); // idempotent
+        assert_eq!(r.status().unwrap().current_version, 12);
+        r.migrate_down().unwrap();
         assert_eq!(r.status().unwrap().current_version, 11);
         r.migrate_down().unwrap();
         assert_eq!(r.status().unwrap().current_version, 10);
@@ -364,14 +371,13 @@ mod tests {
             .query_row("select count(*) from goose_db_version", [], |x| x.get(0))
             .unwrap();
         assert_eq!(
-            rows, 12,
-            "only migration 011 (shared with the Go app) is applied on top of Go's version 10"
+            rows, 13,
+            "migrations 011 and 012 are applied on top of Go's version 10"
         );
-        // rolling back one version then up again works against the Go-created history; migration 011
-        // (embedded by the Go app too) then brings it to the latest version
+        // Rolling back one version then up again works against the Go-created history.
         r.migrate_down().unwrap();
         r.migrate_up().unwrap();
-        assert_eq!(r.status().unwrap().current_version, 11);
+        assert_eq!(r.status().unwrap().current_version, 12);
         let _ = std::fs::remove_file(&tmp);
     }
 
@@ -389,7 +395,7 @@ mod tests {
                 .map(Result::unwrap)
                 .collect()
         };
-        assert_eq!(rows, (0..=11).map(|v| (v, 1)).collect::<Vec<_>>());
+        assert_eq!(rows, (0..=12).map(|v| (v, 1)).collect::<Vec<_>>());
     }
 
     #[test]
@@ -401,7 +407,7 @@ mod tests {
         assert!(r.is_legacy_database().unwrap());
         r.ensure_migration_compatibility().unwrap();
         assert!(!r.table_exists("old_stuff").unwrap());
-        assert_eq!(r.status().unwrap().current_version, 11);
+        assert_eq!(r.status().unwrap().current_version, 12);
         assert!(!r.is_legacy_database().unwrap());
     }
 

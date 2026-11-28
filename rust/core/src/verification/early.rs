@@ -65,7 +65,11 @@ pub struct EarlyChecker {
 impl EarlyChecker {
     /// `delay` is the propagation delay waited after each post before its STAT.
     pub fn new(stater: Arc<dyn Stater>, delay: Duration) -> Self {
-        let (tx, rx) = mpsc::channel(QUEUE_CAPACITY);
+        Self::with_capacity(stater, delay, QUEUE_CAPACITY)
+    }
+
+    pub(super) fn with_capacity(stater: Arc<dyn Stater>, delay: Duration, capacity: usize) -> Self {
+        let (tx, rx) = mpsc::channel(capacity);
         Self {
             stater,
             delay,

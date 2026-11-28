@@ -97,6 +97,17 @@ fn build_order_by(sort_by: &str, order: &str) -> String {
     format!("{column} {}", if order == "asc" { "ASC" } else { "DESC" })
 }
 
+fn filtered_order_by(order_by: &str) -> String {
+    let order_by = match order_by {
+        "file_name ASC" => "path ASC",
+        "file_name DESC" => "path DESC",
+        "status ASC" => "created_at ASC",
+        "status DESC" => "created_at DESC",
+        other => other,
+    };
+    format!("{order_by}, id ASC")
+}
+
 fn opt_t(s: Option<String>) -> Option<DateTime<Utc>> {
     s.and_then(|s| parse_time(&s).ok())
 }
@@ -503,10 +514,12 @@ impl Queue {
     }
 
     fn in_progress_page(&self, order_by: &str, offset: i64, limit: i64) -> Result<Vec<QueueItem>> {
+        let order_by = filtered_order_by(order_by);
         self.query_items(&format!("SELECT id, path, size, priority, created_at, started_at, job_data FROM in_progress_items ORDER BY {order_by} LIMIT ?1 OFFSET ?2"), limit, offset, running_item)
     }
 
     fn completed_page(&self, order_by: &str, offset: i64, limit: i64) -> Result<Vec<QueueItem>> {
+        let order_by = filtered_order_by(order_by);
         let conn = self.db.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT {COMPLETED_COLS} FROM completed_items ORDER BY {order_by} LIMIT ?1 OFFSET ?2"
@@ -516,6 +529,7 @@ impl Queue {
     }
 
     fn errored_page(&self, order_by: &str, offset: i64, limit: i64) -> Result<Vec<QueueItem>> {
+        let order_by = filtered_order_by(order_by);
         self.query_items(&format!("SELECT id, path, size, priority, error_message, created_at, errored_at, job_data FROM errored_items ORDER BY {order_by} LIMIT ?1 OFFSET ?2"), limit, offset, errored_item)
     }
 
