@@ -128,6 +128,11 @@ make dev           # postie-web on http://localhost:8080
 make desktop-dev   # desktop app
 ```
 
+## Acknowledgments
+
+- **NNTP:** Thanks to hoivikaj and the InfiniDysk contributors. Their NNTP client informed Postie’s connection pooling and pipelined article checks. [InfiniDysk](https://github.com/infinidysk/infinidysk)
+- **PAR2:** Thanks to Scryer Media for `par2-rs` and `reedsolomon-rs`. Postie uses `reedsolomon-rs` to generate recovery blocks. Its GF(2¹⁶) kernels were ported from Anime Tosho’s ParPar, which Postie also supports as an external PAR2 generator. [Scryer Media’s rarpar project](https://github.com/scryer-media/rarpar) · [ParPar](https://github.com/animetosho/ParPar)
+
 ## License
 
 This project is licensed under the MIT License - see the LICENSE file for details.

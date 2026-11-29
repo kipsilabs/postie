@@ -14,7 +14,6 @@ Decision: Port every entry point (`main.go`, `cmd/web`, `cmd/postie`). Drop `tes
 Status: accepted (2026-11-18)
 Context: Goal is speed plus using available Rust libraries for NNTP, yEnc, PAR2, NZB.
 Decision: Use a maintained Rust crate wherever research finds one. Write our own only when none exists or it benchmarks slower than the current Go path. `nntppool`/`par2go` are ported only if no crate wins. Candidates are benchmarked against the Go numbers in `pkg/postie/bench_test.go`.
-Consequences: Each dependency gets `rust/research/<topic>.md` (primary sources only) before dependent units are ported.
 
 ## ADR-004: Durable queue
 Status: accepted (2026-11-18)
