@@ -16,7 +16,6 @@ rust/desktop/target/
 rust/desktop/
 rust/app/
 rust/app-cases/
-rust/research/
 rust/postie.db*
 tests/
 docs/

@@ -8,10 +8,10 @@
 //!   providers.
 //! * [`throttle`]: a shared byte-rate limiter applied before each body is sent.
 //!
-//! Traps from the research notes (`rust/research/nntp.md`): only an explicit `240` is a successful
-//! post (a `441` can mean the article already exists, so it is reported as a rejection and the
-//! caller decides); `STAT` answering `430` means not found, anything unexpected is an error, never
-//! "missing"; when a connection drops every unanswered request is failed with
+//! Only an explicit `240` is a successful post. A `441` can mean the article already exists, so
+//! it is reported as a rejection and the caller decides. A `430` reply to `STAT` means the
+//! article was not found. Unexpected replies are errors. When a connection drops, every
+//! unanswered request fails with
 //! [`NntpError::Disconnected`] so callers requeue it instead of treating it as missing.
 
 pub mod conn;
