@@ -145,9 +145,6 @@ html[data-desktop="true"][data-platform="mac"],
 html[data-desktop="true"][data-platform="windows"] {
 	--surface-body: transparent;
 }
-html[data-desktop="true"][data-platform="mac"] {
-	--titlebar-inset: 28px;
-}
 /* If the in-app scheme differs from the OS (native material stays on the OS
    scheme), make the sidebar tint almost opaque so it never looks muddy. */
 @media (prefers-color-scheme: dark) {

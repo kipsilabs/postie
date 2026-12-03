@@ -219,45 +219,49 @@ $effect(() => {
         <Plus class="w-4 h-4" />
         {$t("dashboard.header.add_files")}
       </button>
-      <button
-        class="btn btn-ghost btn-sm"
-        onclick={handleFolderUpload}
-        disabled={needsConfiguration}
-        title={$t("dashboard.header.add_folder_tooltip")}
-        aria-label={$t("dashboard.header.add_folder")}
-      >
-        <FolderPlus class="w-4 h-4" />
-        <span class="hidden min-[1100px]:inline">{$t("dashboard.header.add_folder")}</span>
-      </button>
-      {#if isWebMode}
+    {/if}
+    <div class="toolbar-cluster contents">
+      {#if !$uploadStore.isUploading}
         <button
           class="btn btn-ghost btn-sm"
-          onclick={openFileExplorer}
+          onclick={handleFolderUpload}
           disabled={needsConfiguration}
-          title={$t("dashboard.header.import_files_tooltip")}
-          aria-label={$t("dashboard.header.import_files")}
+          title={$t("dashboard.header.add_folder_tooltip")}
+          aria-label={$t("dashboard.header.add_folder")}
         >
-          <FolderOpen class="w-4 h-4" />
-          <span class="hidden min-[1100px]:inline">{$t("dashboard.header.import_files")}</span>
+          <FolderPlus class="w-4 h-4" />
+          <span class="hidden min-[1100px]:inline">{$t("dashboard.header.add_folder")}</span>
         </button>
+        {#if isWebMode}
+          <button
+            class="btn btn-ghost btn-sm"
+            onclick={openFileExplorer}
+            disabled={needsConfiguration}
+            title={$t("dashboard.header.import_files_tooltip")}
+            aria-label={$t("dashboard.header.import_files")}
+          >
+            <FolderOpen class="w-4 h-4" />
+            <span class="hidden min-[1100px]:inline">{$t("dashboard.header.import_files")}</span>
+          </button>
+        {/if}
       {/if}
-    {/if}
-    <button
-      type="button"
-      onclick={isPaused ? resumeProcessing : pauseProcessing}
-      class="btn btn-sm {isPaused ? 'btn-warning' : 'btn-ghost'}"
-      title={isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
-      aria-label={isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
-    >
-      {#if isPaused}
-        <Play class="w-4 h-4" />
-      {:else}
-        <Pause class="w-4 h-4" />
-      {/if}
-      <span class="hidden min-[1100px]:inline">
-        {isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
-      </span>
-    </button>
+      <button
+        type="button"
+        onclick={isPaused ? resumeProcessing : pauseProcessing}
+        class="btn btn-sm {isPaused ? 'btn-warning' : 'btn-ghost'}"
+        title={isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
+        aria-label={isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
+      >
+        {#if isPaused}
+          <Play class="w-4 h-4" />
+        {:else}
+          <Pause class="w-4 h-4" />
+        {/if}
+        <span class="hidden min-[1100px]:inline">
+          {isPaused ? $t("dashboard.progress.resume_processing") : $t("dashboard.progress.pause_processing")}
+        </span>
+      </button>
+    </div>
   </div>
 {/snippet}
 

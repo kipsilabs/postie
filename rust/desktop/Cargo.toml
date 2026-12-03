@@ -9,7 +9,7 @@ description = "Postie desktop shell (Tauri v2): runs the Postie web server in-pr
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = "2.12.7"
 tauri-plugin-dialog = "2"
 postie-core = { path = "../core" }
 postie-web = { path = "../server" }

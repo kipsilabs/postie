@@ -402,7 +402,7 @@ let filtered = $derived(query.trim() !== "" || levelFilter !== "all");
 </script>
 
 {#snippet logActions()}
-	<div class="flex items-center gap-1">
+	<div class="toolbar-cluster flex items-center gap-1">
 		<button
 			class="btn btn-sm btn-ghost btn-square tooltip tooltip-bottom"
 			data-tip={autoRefreshEnabled ? $t("common.common.stop_auto_refresh") : $t("common.common.start_auto_refresh")}

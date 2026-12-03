@@ -5,7 +5,7 @@
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/qbt52hh7sjd)
 
-![logo](./docs/static/img/full_logo.jpeg)
+<img src="./frontend/src/lib/assets/images/logo-macos.png" alt="Postie icon" width="112" height="112">
 
 A high-performance Usenet binary poster written in Rust, inspired by Nyuu-Obfuscation.
 

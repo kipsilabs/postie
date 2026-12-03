@@ -2,5 +2,6 @@
 @import "./styles/themes.css";
 @import "./styles/tokens.css";
 @import "./styles/platform.css";
+@import "./styles/macos-glass.css";
 @import "./styles/components.css";
 @import "./styles/motion.css";
