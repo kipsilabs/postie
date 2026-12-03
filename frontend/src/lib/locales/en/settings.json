@@ -386,6 +386,23 @@
 			"load_failed": "Failed to load API key",
 			"curl_example_label": "Example request"
 		},
+		"upload_profiles": {
+			"title": "Upload profiles",
+			"active": "Profile for new uploads",
+			"default": "Default (all enabled upload providers)",
+			"edit": "Edit profile",
+			"choose": "Choose a profile",
+			"untitled": "Untitled profile",
+			"add": "New profile",
+			"description": "Choose providers and save profile edits with Settings. Switching a saved profile takes effect for the next upload.",
+			"name": "Profile name",
+			"delete": "Delete profile",
+			"priority_help": "Higher priorities are tried first. Providers with the same priority take turns.",
+			"connections": "Connections",
+			"priority": "Priority",
+			"disabled": "Disabled",
+			"unavailable": "Provider unavailable. Remove it to save this profile."
+		},
 		"server": {
 			"validating": "Validating...",
 			"title": "NNTP Servers",

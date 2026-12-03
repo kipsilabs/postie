@@ -14,11 +14,13 @@ fn watchers(c: &ConfigData) -> &[WatcherConfig] {
     c.watchers.as_deref().unwrap_or(&[])
 }
 
-/// Whether the provider list changed in a way that requires touching the NNTP pool. Only provider
-/// fields count; reordering alone is no change (providers are matched by key, not index). A missing old
-/// config always counts as a change.
+/// Whether the effective upload profile or provider settings changed. The default and verification
+/// pools match providers by key, so reordering the base server list alone is no change.
 pub fn pool_config_changed(old: Option<&ConfigData>, new: &ConfigData) -> bool {
     let Some(old) = old else { return true };
+    if old.upload_profile_servers() != new.upload_profile_servers() {
+        return true;
+    }
     let old_by_key: HashMap<String, &crate::config::ServerConfig> =
         servers(old).iter().map(|s| (provider_key(s), s)).collect();
     if servers(new).len() != old_by_key.len() {

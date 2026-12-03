@@ -9,6 +9,16 @@ servers:
     max_connections: 10
     insecure_ssl: false
 
+# Optional upload profile. Provider references use host:port or host:port+username.
+# Omit active_upload_profile to use all enabled upload providers.
+# upload_profiles:
+#   - name: Evening
+#     providers:
+#       - provider: news.example.com:563+your_username
+#         connections: 8
+#         priority: 10
+# active_upload_profile: Evening
+
 connection_pool:
   min_connections: 5
   health_check_interval: 60s

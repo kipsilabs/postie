@@ -430,6 +430,23 @@
 			"load_failed": "Error al cargar la clave",
 			"curl_example_label": "Ejemplo de petición"
 		},
+		"upload_profiles": {
+			"title": "Perfiles de subida",
+			"active": "Perfil para nuevas subidas",
+			"default": "Predeterminado (todos los proveedores de subida habilitados)",
+			"edit": "Editar perfil",
+			"choose": "Elige un perfil",
+			"untitled": "Perfil sin nombre",
+			"add": "Nuevo perfil",
+			"description": "Elige los proveedores y guarda los cambios del perfil en Ajustes. Al cambiar de perfil, se aplicará a la siguiente subida.",
+			"name": "Nombre del perfil",
+			"delete": "Eliminar perfil",
+			"priority_help": "Se prueban primero los proveedores con mayor prioridad. Los proveedores con la misma prioridad se turnan.",
+			"connections": "Conexiones",
+			"priority": "Prioridad",
+			"disabled": "Deshabilitado",
+			"unavailable": "Proveedor no disponible. Elimínalo para guardar el perfil."
+		},
 		"server": {
 			"title": "Servidores NNTP",
 			"add_server": "Agregar Servidor",

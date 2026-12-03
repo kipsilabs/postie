@@ -93,6 +93,14 @@ export class UnifiedClient {
 		}
 	}
 
+	async activateUploadProfile(name: string | null): Promise<void> {
+		await this.initialize();
+		if (this._environment === "web") {
+			return (await getWebClient()).activateUploadProfile(name);
+		}
+		throw new Error("No client available");
+	}
+
 	// Queue Management
 	async getQueueItems(params: backend.PaginationParams): Promise<backend.PaginatedQueueResult> {
 		await this.initialize();

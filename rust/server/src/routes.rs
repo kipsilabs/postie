@@ -47,6 +47,7 @@ pub fn router(srv: Arc<Srv>) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/status", get(get_status))
         .route("/api/config", get(get_config).post(save_config))
+        .route("/api/config/upload-profile", post(activate_upload_profile))
         .route("/api/config/pending/status", get(pending_status))
         .route("/api/config/pending", get(pending_config))
         .route("/api/config/pending/apply", post(apply_pending))
@@ -272,6 +273,22 @@ async fn save_config(State(srv): S, body: Bytes) -> Response {
 
 async fn pending_status(State(srv): S) -> Response {
     ok_json(&srv.app.has_pending_config_changes())
+}
+
+#[derive(Deserialize)]
+struct ActivateUploadProfile {
+    name: Option<String>,
+}
+
+async fn activate_upload_profile(State(srv): S, body: Bytes) -> Response {
+    let request: ActivateUploadProfile = match serde_json::from_slice(&body) {
+        Ok(request) => request,
+        Err(e) => return bad_request(&e.to_string()),
+    };
+    match srv.app.activate_upload_profile(request.name) {
+        Ok(()) => ok_empty(),
+        Err(e) => bad_request(&e),
+    }
 }
 
 async fn pending_config(State(srv): S) -> Response {

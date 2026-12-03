@@ -169,6 +169,21 @@ pub struct ServerConfig {
     pub proxy_url: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadProfile {
+    pub name: String,
+    pub providers: Vec<UploadProfileProvider>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadProfileProvider {
+    /// Canonical provider key, shared with the NNTP pool.
+    pub provider: String,
+    pub connections: i64,
+    #[serde(default)]
+    pub priority: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CustomHeader {
@@ -341,6 +356,10 @@ pub struct ArrConfig {
 pub struct ConfigData {
     pub version: i64,
     pub servers: Option<Vec<ServerConfig>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub upload_profiles: Vec<UploadProfile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_upload_profile: Option<String>,
     pub connection_pool: ConnectionPoolConfig,
     pub posting: PostingConfig,
     pub post_check: PostCheck,
@@ -515,6 +534,8 @@ pub fn default_config() -> ConfigData {
     ConfigData {
         version: CURRENT_CONFIG_VERSION,
         servers: Some(vec![]),
+        upload_profiles: Vec::new(),
+        active_upload_profile: None,
         connection_pool: ConnectionPoolConfig {
             min_connections: 0,
             health_check_interval: Duration::new("1m"),
@@ -659,6 +680,80 @@ impl ConfigData {
             .collect()
     }
 
+    /// Resolves the selected profile against enabled upload providers. `None` selects the default
+    /// pool. Disabled providers stay in saved profiles so enabling them restores their allocation.
+    pub(crate) fn upload_profile_servers(
+        &self,
+    ) -> Option<Vec<(&ServerConfig, &UploadProfileProvider)>> {
+        let name = self.active_upload_profile.as_deref()?;
+        let profile = self.upload_profiles.iter().find(|p| p.name == name)?;
+        let servers: std::collections::HashMap<_, _> = self
+            .upload_servers()
+            .into_iter()
+            .map(|s| (crate::pool::provider_key(s), s))
+            .collect();
+        Some(
+            profile
+                .providers
+                .iter()
+                .filter_map(|member| Some((*servers.get(&member.provider)?, member)))
+                .collect(),
+        )
+    }
+
+    pub(crate) fn validate_upload_profiles(&self) -> Result<(), String> {
+        use std::collections::HashSet;
+
+        let upload_keys: HashSet<_> = self
+            .servers
+            .iter()
+            .flatten()
+            .filter(|s| s.role != SERVER_ROLE_VERIFY)
+            .map(crate::pool::provider_key)
+            .collect();
+        let mut names = HashSet::new();
+        for profile in &self.upload_profiles {
+            if profile.name.is_empty() || profile.name.trim() != profile.name {
+                return Err("upload profile names must be nonempty and trimmed".into());
+            }
+            if !names.insert(&profile.name) {
+                return Err(format!("duplicate upload profile name {:?}", profile.name));
+            }
+            if profile.providers.is_empty() {
+                return Err(format!(
+                    "upload profile {:?} needs a provider",
+                    profile.name
+                ));
+            }
+            let mut members = HashSet::new();
+            for member in &profile.providers {
+                let key = &member.provider;
+                if !upload_keys.contains(key) || !members.insert(key) {
+                    return Err(format!(
+                        "upload profile {:?} has an unknown or duplicate upload provider {key:?}",
+                        profile.name
+                    ));
+                }
+                if member.connections <= 0 || member.priority < 0 {
+                    return Err(format!(
+                        "upload profile {:?}: provider {key:?} needs positive connections and a nonnegative priority",
+                        profile.name
+                    ));
+                }
+            }
+        }
+        if let Some(name) = &self.active_upload_profile
+            && self
+                .upload_profile_servers()
+                .is_none_or(|members| members.is_empty())
+        {
+            return Err(format!(
+                "active upload profile {name:?} must exist and have an enabled provider"
+            ));
+        }
+        Ok(())
+    }
+
     /// Enabled servers used only for STAT checks.
     pub fn verify_servers(&self) -> Vec<&ServerConfig> {
         self.servers
@@ -750,6 +845,7 @@ impl ConfigData {
         if self.upload_servers().is_empty() {
             return Err("at least one upload server is required".into());
         }
+        self.validate_upload_profiles()?;
         if self.posting.groups.as_ref().is_none_or(Vec::is_empty) {
             return Err("posting groups are required".into());
         }

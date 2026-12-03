@@ -554,6 +554,37 @@ async fn client_round_robins_posts_and_combines_stat_answers() {
 }
 
 #[tokio::test]
+async fn client_prefers_higher_priorities_and_rotates_inside_the_highest_tier() {
+    let fallback = fake(Behavior::default()).await;
+    let a = fake(Behavior::default()).await;
+    let b = fake(Behavior::default()).await;
+    let mut a_cfg = cfg(&a);
+    let mut b_cfg = cfg(&b);
+    a_cfg.priority = 10;
+    b_cfg.priority = 10;
+    let client = Client::from_configs(vec![cfg(&fallback), a_cfg, b_cfg], 0);
+    for i in 0..6 {
+        client.post(article(i)).await.unwrap();
+    }
+    assert_eq!(
+        (fallback.posts().len(), a.posts().len(), b.posts().len()),
+        (0, 3, 3)
+    );
+
+    let rejected = fake(Behavior {
+        post_cmd_reply: Some(440),
+        ..Default::default()
+    })
+    .await;
+    let mut preferred = cfg(&rejected);
+    preferred.priority = 10;
+    let client = Client::from_configs(vec![cfg(&fallback), preferred], 0);
+    client.post(article(6)).await.unwrap();
+    assert_eq!(fallback.posts().len(), 1);
+    assert_eq!(rejected.connections(), 1);
+}
+
+#[tokio::test]
 async fn close_stops_new_work() {
     let f = fake(Behavior::default()).await;
     let pool = ProviderPool::start(cfg(&f), None);

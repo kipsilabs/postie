@@ -66,6 +66,14 @@ servers:
     proxy_url: "" # socks5://user:pass@host:1080
     enabled: true
     role: upload # upload or verify
+  - name: Backup provider
+    host: fallback.example.com
+    port: 563
+    username: backup-user
+    password: backup-pass
+    ssl: true
+    max_connections: 10
+    role: upload
 ```
 
 | Key | Default | Notes |
@@ -80,12 +88,47 @@ You need at least one enabled upload server. Each server must have a different h
 combination. Articles are spread round-robin across all enabled upload servers, so mixing providers on
 different backbones means a post is split across them.
 
+#### Upload profiles
+
+![Evening upload profile with the primary provider at 8 connections and priority 10, and the backup provider at 4 connections and priority 0](/img/settings/upload-profiles.png)
+
+In **Settings → Core Configuration → Upload profiles**, create a named profile, choose its
+providers, and set each provider's connection limit and priority. Click **Save Configuration** to
+keep the profile.
+Choose a saved profile to use it for the next job that starts, including jobs already in the queue.
+Running jobs keep their original upload pool. Select **Default** to use all enabled upload providers
+at their configured connection limits.
+
+Higher priorities are tried first. Providers with the same priority take turns, and lower-priority
+providers can take over if the preferred providers are unavailable. Profiles use the credentials
+already saved on each server. Disabled providers are skipped, and the active profile needs at least
+one enabled provider.
+
+Add `upload_profiles` and `active_upload_profile` at the top level of `config.yaml`, alongside
+`servers`. The example below uses the two servers above. Reference an unauthenticated provider by
+`host:port` and an authenticated provider by `host:port+username`. Omit `active_upload_profile`
+to use **Default**.
+
+```yaml
+upload_profiles:
+  - name: Evening
+    providers:
+      - provider: news.example.com:563+user
+        connections: 8
+        priority: 10
+      - provider: fallback.example.com:563+backup-user
+        connections: 4
+        priority: 0
+active_upload_profile: Evening
+```
+
 #### Verify servers
 
 ![Verify pool](/img/settings/servers-verify.png)
 
 Add servers from other providers with `role: verify` to check that articles reached their backbone.
-Without a verify server, checks run on the upload servers. Configs from v1 that used `check_only: true` are
+Without a verify server, checks use all enabled upload servers, regardless of the selected upload profile.
+Configs from v1 that used `check_only: true` are
 migrated to `role: verify` automatically.
 
 ## Upload Settings

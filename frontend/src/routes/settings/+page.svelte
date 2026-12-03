@@ -135,7 +135,34 @@ async function discardChanges() {
 	}
 }
 
+async function activateUploadProfile(name: string | null) {
+	if (!localConfig || saving || (localConfig.active_upload_profile ?? null) === name) return;
+	if (isDirty) {
+		localConfig.active_upload_profile = name;
+		return;
+	}
+
+	const editingConfig = localConfig;
+	const snapshot = savedConfigSnapshot;
+	saving = true;
+	try {
+		await apiClient.activateUploadProfile(name);
+		if (localConfig === editingConfig && snapshot) {
+			const baseline = JSON.parse(snapshot);
+			if (configData) configData.active_upload_profile = name;
+			editingConfig.active_upload_profile = name;
+			baseline.active_upload_profile = name;
+			savedConfigSnapshot = JSON.stringify(baseline);
+		}
+	} catch (error) {
+		toastStore.error($t("common.messages.configuration_save_failed"), String(error));
+	} finally {
+		saving = false;
+	}
+}
+
 async function handleSaveConfig() {
+	if (saving) return;
 	saving = true;
 	try {
 		if (!localConfig) {
@@ -180,6 +207,18 @@ async function handleSaveConfig() {
 
 		// Copy the config to a new object to avoid modifying the original
 		const configToSave = JSON.parse(JSON.stringify(localConfig));
+		const profileFields = {
+			upload_profiles: configToSave.upload_profiles,
+			active_upload_profile: configToSave.active_upload_profile,
+		};
+		const savedConfig = configData;
+		// Form defaults can differ from the loaded configuration. For profile-only edits,
+		// submit the original settings with the new profile fields so only profiles change.
+		const profileOnlyConfig =
+			savedConfig && savedConfigSnapshot &&
+			JSON.stringify({ ...JSON.parse(savedConfigSnapshot), ...profileFields }) === JSON.stringify(configToSave)
+				? { ...savedConfig, ...profileFields }
+				: null;
 
 		// Convert server integer fields
 		configToSave.servers = configToSave.servers.map(
@@ -228,8 +267,9 @@ async function handleSaveConfig() {
 			configToSave.output_dir = "./output";
 		}
 
-		await apiClient.saveConfig(configToSave);
-		configData = configToSave;
+		const request = profileOnlyConfig ?? configToSave;
+		await apiClient.saveConfig(request);
+		configData = request;
 		// Update localConfig to the saved config to maintain reactivity
 		localConfig = JSON.parse(JSON.stringify(configToSave));
 		savedConfigSnapshot = JSON.stringify(localConfig);
@@ -348,7 +388,7 @@ onDestroy(() => {
         <div role="tabpanel" class="tab-content">
           <div class="space-y-6">
             <GeneralSection bind:config={localConfig} />
-            <ServerSection bind:config={localConfig} />
+            <ServerSection bind:config={localConfig} {saving} onactivate={activateUploadProfile} />
           </div>
         </div>
 

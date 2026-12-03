@@ -159,6 +159,100 @@ async fn invalid_configs_are_rejected_before_anything_is_written() {
 }
 
 #[tokio::test]
+async fn profile_only_api_save_accepts_a_sparse_loaded_config_without_retesting_servers() {
+    let (a, _, _) = app(false);
+    std::fs::write(
+        a.config_path(),
+        format!(
+            "version: 2\nservers:\n  - host: localhost\n    port: 119\n    max_connections: 2\nposting:\n  groups:\n    - name: alt.binaries.test\ndatabase:\n  database_path: {}\n",
+            a.paths().database.display()
+        ),
+    )
+    .unwrap();
+    a.startup();
+    let original = a.get_config().unwrap();
+    let mut payload = serde_json::to_value(&original).unwrap();
+    payload["upload_profiles"] = json!([{
+        "name": "Evening",
+        "providers": [{"provider": "localhost:119", "connections": 3}]
+    }]);
+    let request = ConfigData::from_json(&payload.to_string()).unwrap();
+
+    a.save_config(request).await.unwrap();
+    let cfg = a.get_config().unwrap();
+    assert_eq!(cfg.upload_profiles[0].name, "Evening");
+    assert_eq!(cfg.servers, original.servers);
+    assert_eq!(cfg.post_check, original.post_check);
+}
+
+#[tokio::test]
+async fn upload_profiles_switch_without_replacing_the_processor_or_an_existing_job_pool() {
+    let (a, tester, dir) = app(true);
+    a.startup();
+    let mut cfg = with_server(&a, 1);
+    cfg.upload_profiles = vec![config::UploadProfile {
+        name: "Evening".into(),
+        providers: vec![config::UploadProfileProvider {
+            provider: "127.0.0.1:1".into(),
+            connections: 3,
+            priority: 10,
+        }],
+    }];
+    a.save_config(cfg).await.unwrap();
+    let processor = a.processor().unwrap();
+    let pool = a.pool_manager().unwrap();
+    let existing_job_pool = pool.upload_pool().unwrap();
+    let verification = pool.verify_pool().unwrap();
+    let file = dir.join("data/uploading.bin");
+    std::fs::write(&file, vec![1u8; 20_000]).unwrap();
+    a.queue()
+        .unwrap()
+        .add_file(file.to_str().unwrap(), 20_000)
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !a.is_uploading() {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the upload should start and retry against the unavailable test provider");
+    let running = a.get_processor_status().running_job_ids;
+    tester.0.store(false, Ordering::SeqCst);
+
+    a.activate_upload_profile(Some("Evening".into())).unwrap();
+    assert_eq!(pool.upload_pool().unwrap().max_connections(), 3);
+    assert_eq!(existing_job_pool.max_connections(), 1);
+    assert!(Arc::ptr_eq(&processor, &a.processor().unwrap()));
+    assert!(Arc::ptr_eq(&verification, &pool.verify_pool().unwrap()));
+    assert_eq!(a.get_processor_status().running_job_ids, running);
+    assert!(!a.has_pending_config_changes());
+    assert_eq!(
+        config::load(&a.config_path())
+            .unwrap()
+            .active_upload_profile
+            .as_deref(),
+        Some("Evening")
+    );
+
+    let evening_job_pool = pool.upload_pool().unwrap();
+    let mut edited = a.get_config().unwrap();
+    edited.upload_profiles[0].providers[0].connections = 2;
+    a.save_config(edited).await.unwrap();
+    assert_eq!(pool.upload_pool().unwrap().max_connections(), 2);
+    assert_eq!(evening_job_pool.max_connections(), 3);
+    assert!(!a.has_pending_config_changes());
+
+    a.activate_upload_profile(None).unwrap();
+    assert!(Arc::ptr_eq(
+        &existing_job_pool,
+        &pool.upload_pool().unwrap()
+    ));
+    assert_eq!(evening_job_pool.max_connections(), 3);
+    assert!(a.activate_upload_profile(Some("Unknown".into())).is_err());
+    assert!(a.applied_config().unwrap().active_upload_profile.is_none());
+}
+
+#[tokio::test]
 async fn config_saved_during_a_running_job_stays_pending_until_applied_or_discarded() {
     let (a, _, dir) = app(true);
     a.startup();

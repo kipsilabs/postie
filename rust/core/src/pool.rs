@@ -1,7 +1,6 @@
-//! Port of `internal/pool`: owns the NNTP connection pools for the app's lifetime — an upload pool
-//! (upload-role servers) and, when verify-role servers exist, a dedicated verification pool (otherwise
-//! verification shares the upload pool). A settings change updates the live pools incrementally
-//! (add/remove only the providers whose connection-relevant settings changed).
+//! Owns the default upload pool, the dedicated verification pool when configured, and the selected
+//! upload profile pool. Settings update the default and verification pools incrementally. Switching
+//! profiles replaces the selected pool for future jobs while existing jobs keep their handles.
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -10,7 +9,7 @@ use std::time::Duration;
 use postie_nntp::pool::{Client, ProviderConfig};
 use postie_nntp::{Endpoint, Socks5};
 
-use crate::config::{ConfigData, ServerConfig};
+use crate::config::{ConfigData, ServerConfig, UploadProfileProvider};
 use crate::poster::ArticleClient;
 use crate::processor::availability::ProviderHealth;
 use crate::processor::runner::PoolManager;
@@ -67,8 +66,24 @@ fn build_client(servers: &[&ServerConfig]) -> Client {
     Client::from_configs(servers.iter().map(|s| provider_config(s)).collect(), 0)
 }
 
+fn build_profile_client(servers: &[(&ServerConfig, &UploadProfileProvider)]) -> Arc<Client> {
+    let configs = servers
+        .iter()
+        .map(|(server, member)| {
+            let mut cfg = provider_config(server);
+            cfg.connections = usize::try_from(member.connections).unwrap_or(cfg.connections);
+            cfg.priority = member.priority;
+            cfg
+        })
+        .collect();
+    Arc::new(Client::from_configs(configs, 0))
+}
+
 struct State {
+    /// Also used for verification and recovery when no dedicated verification servers are set.
     upload: Option<Arc<Client>>,
+    /// Immutable while jobs hold a reference. Dropping this handle leaves those jobs running.
+    profile: Option<Arc<Client>>,
     /// Dedicated verification pool; `None` means verification uses the upload pool.
     verify: Option<Arc<Client>>,
     config: ConfigData,
@@ -120,6 +135,7 @@ impl Manager {
     /// Creates the pools; fails when no upload server is configured. Must run inside a Tokio runtime
     /// (connections are made lazily by background tasks).
     pub fn new(cfg: &ConfigData) -> Result<Self, String> {
+        cfg.validate_upload_profiles()?;
         let upload_servers = cfg.upload_servers();
         if upload_servers.is_empty() {
             return Err("failed to create upload pool: no upload servers configured".into());
@@ -139,6 +155,10 @@ impl Manager {
         Ok(Self {
             state: RwLock::new(State {
                 upload: Some(upload),
+                profile: cfg
+                    .upload_profile_servers()
+                    .as_deref()
+                    .map(build_profile_client),
                 verify,
                 config: cfg.clone(),
                 closed: false,
@@ -152,7 +172,8 @@ impl Manager {
 
     /// The pool for posting articles.
     pub fn upload_pool(&self) -> Option<Arc<Client>> {
-        self.read().upload.clone()
+        let s = self.read();
+        s.profile.clone().or_else(|| s.upload.clone())
     }
 
     /// The pool for article verification: verify-role servers when configured, else the upload pool.
@@ -163,6 +184,7 @@ impl Manager {
 
     /// Applies a new configuration to the live pools without dropping connections that did not change.
     pub fn update_config(&self, new: &ConfigData) -> Result<(), String> {
+        new.validate_upload_profiles()?;
         let mut s = self.state.write().unwrap_or_else(|e| e.into_inner());
         if s.closed {
             return Err("connection pool manager has been closed".into());
@@ -172,20 +194,15 @@ impl Manager {
             &[("component", "pool".into())],
         );
         let new_upload = new.upload_servers();
-        if s.upload.is_none() {
-            if new_upload.is_empty() {
-                return Err("failed to create upload pool: no upload servers configured".into());
-            }
-            s.upload = Some(Arc::new(build_client(&new_upload)));
-            let nv = new.verify_servers();
-            s.verify = (!nv.is_empty()).then(|| Arc::new(build_client(&nv)));
-            s.config = new.clone();
-            return Ok(());
+        if new_upload.is_empty() {
+            return Err("failed to create upload pool: no upload servers configured".into());
         }
-        let old_cfg = s.config.clone();
+        let old_cfg = &s.config;
         if let Some(up) = &s.upload {
             diff_providers(up, &old_cfg.upload_servers(), &new_upload, "upload");
         }
+        let profile_servers = new.upload_profile_servers();
+        let profile_changed = profile_servers != old_cfg.upload_profile_servers();
         let (old_v, new_v) = (old_cfg.verify_servers(), new.verify_servers());
         match (new_v.is_empty(), old_v.is_empty()) {
             (false, false) if s.verify.is_some() => {
@@ -200,6 +217,9 @@ impl Manager {
                 }
             }
             _ => s.verify = None,
+        }
+        if profile_changed {
+            s.profile = profile_servers.as_deref().map(build_profile_client);
         }
         s.config = new.clone();
         crate::logx::info(
@@ -223,13 +243,14 @@ impl Manager {
         if s.closed {
             return Err("connection pool manager has been closed".into());
         }
-        s.upload
+        s.profile
             .clone()
+            .or_else(|| s.upload.clone())
             .ok_or_else(|| "connection pool is not available".into())
     }
 
     pub fn reset_metrics(&self) {
-        if let Some(upload) = self.read().upload.as_ref() {
+        if let Some(upload) = self.upload_pool() {
             upload.reset_reported_stats();
         }
     }
@@ -242,6 +263,9 @@ impl Manager {
         }
         if let Some(v) = s.verify.take() {
             v.close();
+        }
+        if let Some(p) = s.profile.take() {
+            p.close();
         }
         if let Some(u) = s.upload.take() {
             u.close();
@@ -261,6 +285,13 @@ impl Manager {
 impl PoolManager for Manager {
     fn upload_client(&self) -> Option<Arc<dyn ArticleClient>> {
         self.upload_pool().map(|c| c as Arc<dyn ArticleClient>)
+    }
+
+    fn default_upload_client(&self) -> Option<Arc<dyn ArticleClient>> {
+        self.read()
+            .upload
+            .clone()
+            .map(|c| c as Arc<dyn ArticleClient>)
     }
 
     fn verify_client(&self) -> Option<Arc<dyn ArticleClient>> {
