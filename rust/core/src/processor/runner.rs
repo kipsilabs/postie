@@ -41,6 +41,10 @@ const FOLDER_PREFIX: &str = "FOLDER:";
 /// servers) lives behind this seam so the processor is testable and independent of the NNTP crate.
 pub trait PoolManager: Send + Sync {
     fn upload_client(&self) -> Option<Arc<dyn ArticleClient>>;
+    /// The default upload pool is also used for durable recovery and shared verification.
+    fn default_upload_client(&self) -> Option<Arc<dyn ArticleClient>> {
+        self.upload_client()
+    }
     /// The verification pool when verify-role servers exist, else `None`.
     fn verify_client(&self) -> Option<Arc<dyn ArticleClient>>;
     fn provider_health(&self) -> Result<Vec<ProviderHealth>, String>;
@@ -243,7 +247,7 @@ impl Processor {
         let runtime = Some(Runtime::new(
             &opts.config,
             RuntimeDeps {
-                upload: opts.pool.as_ref().and_then(|p| p.upload_client()),
+                upload: opts.pool.as_ref().and_then(|p| p.default_upload_client()),
                 verify: opts.pool.as_ref().and_then(|p| p.verify_client()),
                 store: Some(store),
                 manifest_dir,
@@ -416,6 +420,7 @@ impl Processor {
             .map_err(|e| ProcessError::Msg(e.to_string()))?;
         let Some(rj) = received else { return Ok(()) };
         let (msg_id, mut job) = (rj.msg_id, rj.job);
+        let upload = self.pool.as_ref().and_then(|p| p.upload_client());
         // reserve immediately to close the gap between receive and the running-jobs entry
         self.reserve_path(&job.path);
         // released on every exit, including a panic before the running-jobs entry exists
@@ -441,7 +446,7 @@ impl Processor {
             &[("component", "processor".into())],
         );
 
-        let result = self.process_file(cancel, &msg_id, &job).await;
+        let result = self.process_file(cancel, &msg_id, &job, upload).await;
         match result {
             Ok(p) if p.deferred.is_some() => {
                 let de = p.deferred.clone().unwrap_or(DeferredCheckError {
@@ -733,6 +738,7 @@ impl Processor {
         cancel: &CancellationToken,
         msg_id: &str,
         job: &FileJob,
+        upload: Option<Arc<dyn ArticleClient>>,
     ) -> Result<Processed, ProcessError> {
         let JobInputs {
             files,
@@ -785,12 +791,15 @@ impl Processor {
                 "pool manager is not available for job {msg_id}"
             )));
         };
-        let Some(upload) = pool.upload_client() else {
+        let Some(upload) = upload else {
             return Err(ProcessError::Msg(format!(
                 "failed to create postie instance for job {msg_id}: no upload pool"
             )));
         };
-        let verify = pool.verify_client().unwrap_or_else(|| upload.clone());
+        let verify = pool
+            .verify_client()
+            .or_else(|| pool.default_upload_client())
+            .unwrap_or_else(|| upload.clone());
         let queue_script: Arc<dyn ScriptQueue> = Arc::new(self.queue.clone());
         let postie = Arc::new(Postie::new(
             &self.config,

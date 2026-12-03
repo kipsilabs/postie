@@ -386,6 +386,23 @@
 			"load_failed": "Anahtar yüklenemedi",
 			"curl_example_label": "Örnek istek"
 		},
+		"upload_profiles": {
+			"title": "Yükleme profilleri",
+			"active": "Yeni yüklemeler için profil",
+			"default": "Varsayılan (etkin tüm yükleme sağlayıcıları)",
+			"edit": "Profili düzenle",
+			"choose": "Profil seçin",
+			"untitled": "Adsız profil",
+			"add": "Yeni profil",
+			"description": "Sağlayıcıları seçin ve profil değişikliklerini Ayarlar’da kaydedin. Kaydedilmiş bir profile geçiş, bir sonraki yüklemede uygulanır.",
+			"name": "Profil adı",
+			"delete": "Profili sil",
+			"priority_help": "Önce daha yüksek öncelikli sağlayıcılar denenir. Aynı önceliğe sahip sağlayıcılar sırayla kullanılır.",
+			"connections": "Bağlantılar",
+			"priority": "Öncelik",
+			"disabled": "Devre dışı",
+			"unavailable": "Sağlayıcı kullanılamıyor. Profili kaydetmek için bu sağlayıcıyı kaldırın."
+		},
 		"server": {
 			"inflight_description": "Bağlantı başına eşzamanlı istek sayısı (varsayılan: 10).",
 			"inflight": "Eşzamanlı istekler",

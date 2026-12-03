@@ -5,12 +5,15 @@ import { advancedMode } from "$lib/stores/app";
 import { config as configType } from "$lib/api/models";
 import { AlertTriangle } from "lucide-svelte";
 import { collapse } from "./collapse";
+import UploadProfiles from "./UploadProfiles.svelte";
 
 interface Props {
 	config: configType.ConfigData;
+	saving: boolean;
+	onactivate: (name: string | null) => Promise<void>;
 }
 
-let { config = $bindable() }: Props = $props();
+let { config = $bindable(), saving, onactivate }: Props = $props();
 
 let isAdvanced = $derived($advancedMode);
 
@@ -110,6 +113,8 @@ function handleVerifyUpdate(updatedServers: any[]) {
   <section>
     <div class="section-label">{$t("settings.server.upload_pool_title")}</div>
     <p class="settings-row-desc mx-1 mb-2">{$t("settings.server.upload_pool_description")}</p>
+
+    <UploadProfiles bind:config {saving} {onactivate} />
 
     {#if hasMultipleUploadBackbones}
       <div transition:collapse role="status">

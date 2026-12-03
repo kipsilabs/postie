@@ -209,6 +209,10 @@ export class WebClient {
 		return this.post<void>("/config", config);
 	}
 
+	async activateUploadProfile(name: string | null): Promise<void> {
+		return this.post<void>("/config/upload-profile", { name });
+	}
+
 	async getQueueItems(params: backend.PaginationParams): Promise<backend.PaginatedQueueResult> {
 		const queryParams = new URLSearchParams({
 			page: params.page.toString(),

@@ -890,9 +890,22 @@ export namespace config {
 	        this.proxy_url = source["proxy_url"];
 	    }
 	}
+	export interface UploadProfileProvider {
+	    provider: string;
+	    connections: number;
+	    priority: number;
+	}
+
+	export interface UploadProfile {
+	    name: string;
+	    providers: UploadProfileProvider[];
+	}
+
 	export class ConfigData {
 	    version: number;
 	    servers: ServerConfig[];
+	    upload_profiles?: UploadProfile[];
+	    active_upload_profile?: string | null;
 	    connection_pool: ConnectionPoolConfig;
 	    posting: PostingConfig;
 	    post_check: PostCheck;
@@ -917,6 +930,8 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.version = source["version"];
 	        this.servers = this.convertValues(source["servers"], ServerConfig);
+	        this.upload_profiles = source["upload_profiles"];
+	        this.active_upload_profile = source["active_upload_profile"];
 	        this.connection_pool = this.convertValues(source["connection_pool"], ConnectionPoolConfig);
 	        this.posting = this.convertValues(source["posting"], PostingConfig);
 	        this.post_check = this.convertValues(source["post_check"], PostCheck);

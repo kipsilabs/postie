@@ -24,6 +24,8 @@ use crate::{Endpoint, NntpError};
 pub struct ProviderConfig {
     pub endpoint: Endpoint,
     pub connections: usize,
+    /// Higher values are preferred for posting. Equal priorities rotate round-robin.
+    pub priority: i64,
     pub inflight: usize,
     pub idle_timeout: Duration,
     pub ttl: Duration,
@@ -38,6 +40,7 @@ impl ProviderConfig {
         Self {
             endpoint,
             connections: 10,
+            priority: 0,
             inflight: 10,
             idle_timeout: Duration::from_secs(300),
             ttl: Duration::from_secs(3600),
@@ -76,6 +79,7 @@ pub struct StatsSnapshot {
 pub struct ProviderPool {
     name: String,
     max_connections: usize,
+    priority: i64,
     /// Requests each connection keeps on the wire at once.
     inflight: usize,
     queue: async_channel::Sender<Request>,
@@ -117,6 +121,7 @@ impl ProviderPool {
         Arc::new(Self {
             name: cfg.endpoint.key(),
             max_connections: cfg.connections.max(1),
+            priority: cfg.priority,
             inflight: cfg.inflight.max(1),
             queue: tx,
             stats,
@@ -247,6 +252,12 @@ impl ProviderPool {
     pub fn close(&self) {
         self.queue.close();
         self.scaler.notify.notify_waiters();
+    }
+}
+
+impl Drop for ProviderPool {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 
@@ -466,20 +477,20 @@ impl Client {
         Err(last_err)
     }
 
-    /// Every provider once, starting at the next in rotation, with cooling-down ones last.
+    /// Every provider once in priority order, rotating within each priority and deferring providers
+    /// that are cooling down.
     fn post_order(&self) -> Vec<Arc<ProviderPool>> {
-        let list = self.snapshot();
-        if list.is_empty() {
-            return list;
-        }
-        let start = self.next.fetch_add(1, Ordering::Relaxed) % list.len();
-        let mut order: Vec<_> = list[start..]
-            .iter()
-            .chain(&list[..start])
-            .cloned()
+        let next = self.next.fetch_add(1, Ordering::Relaxed);
+        let mut order: Vec<_> = self
+            .snapshot()
+            .into_iter()
+            .map(|p| ((p.cooling(), std::cmp::Reverse(p.priority)), p))
             .collect();
-        order.sort_by_key(|p| p.cooling()); // stable: rotation order within each group
-        order
+        order.sort_by_key(|(rank, _)| *rank);
+        for tier in order.chunk_by_mut(|(a, _), (b, _)| a == b) {
+            tier.rotate_left(next % tier.len());
+        }
+        order.into_iter().map(|(_, provider)| provider).collect()
     }
 
     /// Checks the article on providers in rotation order until one has it. `Ok(false)` only when

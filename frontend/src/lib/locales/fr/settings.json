@@ -430,6 +430,23 @@
 			"load_failed": "Échec du chargement de la clé",
 			"curl_example_label": "Exemple de requête"
 		},
+		"upload_profiles": {
+			"title": "Profils d’envoi",
+			"active": "Profil des nouveaux envois",
+			"default": "Par défaut (tous les fournisseurs d’envoi activés)",
+			"edit": "Modifier le profil",
+			"choose": "Choisir un profil",
+			"untitled": "Profil sans nom",
+			"add": "Nouveau profil",
+			"description": "Choisissez les fournisseurs et enregistrez le profil dans les paramètres. Un changement de profil s’applique dès le prochain envoi.",
+			"name": "Nom du profil",
+			"delete": "Supprimer le profil",
+			"priority_help": "Les fournisseurs ayant la priorité la plus élevée sont essayés en premier. À priorité égale, ils sont utilisés à tour de rôle.",
+			"connections": "Connexions",
+			"priority": "Priorité",
+			"disabled": "Désactivé",
+			"unavailable": "Fournisseur indisponible. Retirez-le pour enregistrer ce profil."
+		},
 		"server": {
 			"inflight_description": "Nombre de requêtes simultanées par connexion (par défaut : 10).",
 			"inflight": "Requêtes simultanées",

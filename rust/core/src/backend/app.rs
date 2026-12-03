@@ -167,6 +167,7 @@ pub struct App {
     web_mode: std::sync::atomic::AtomicBool,
     stats_cache: Mutex<api::StatsCache>,
     metrics_lock: Mutex<()>,
+    config_write_lock: Mutex<()>,
 }
 
 fn valid_server_count(c: &ConfigData) -> usize {
@@ -208,6 +209,7 @@ impl App {
             web_mode: std::sync::atomic::AtomicBool::new(false),
             stats_cache: Mutex::new(api::StatsCache::default()),
             metrics_lock: Mutex::new(()),
+            config_write_lock: Mutex::new(()),
         });
         *lock(&app.me) = Arc::downgrade(&app);
         crate::logx::info(
@@ -902,14 +904,79 @@ impl App {
     pub async fn save_config(self: &Arc<Self>, mut cfg: ConfigData) -> Result<(), String> {
         cfg.validate()?;
         cfg.version = config::CURRENT_CONFIG_VERSION;
+        {
+            let _guard = lock(&self.config_write_lock);
+            if !self.has_pending_config_changes()
+                && let Some(applied) = self.applied_config()
+                && (applied.active_upload_profile != cfg.active_upload_profile
+                    || applied.upload_profiles != cfg.upload_profiles)
+            {
+                let mut other_settings = cfg.clone();
+                other_settings.active_upload_profile = applied.active_upload_profile.clone();
+                other_settings
+                    .upload_profiles
+                    .clone_from(&applied.upload_profiles);
+                other_settings.apply_load_defaults();
+                // A GET/POST round trip normalizes duration spellings such as "5m" to "5m0s".
+                let matches_request_config = || {
+                    serde_json::to_string(applied.as_ref())
+                        .ok()
+                        .and_then(|json| ConfigData::from_json(&json).ok())
+                        .is_some_and(|mut existing| {
+                            existing.apply_load_defaults();
+                            existing == other_settings
+                        })
+                };
+                if other_settings == *applied || matches_request_config() {
+                    let mut updated = (*applied).clone();
+                    updated.active_upload_profile = cfg.active_upload_profile;
+                    updated.upload_profiles = cfg.upload_profiles;
+                    return self.apply_upload_profiles(updated);
+                }
+            }
+        }
         self.validate_server_connections(&cfg).await?;
+        let _guard = lock(&self.config_write_lock);
         if self.has_active_work() {
-            lock(&self.state).pending = Some(cfg.clone());
             self.save_config_file(&cfg)?;
+            lock(&self.state).pending = Some(cfg);
             self.emit("config-pending", Some(json!({"hasPendingConfig": true, "message": "Configuration changes will be applied when current uploads finish"})));
             return Ok(());
         }
         self.apply_config_changes(&cfg)
+    }
+
+    /// Switches a saved profile without testing provider credentials or waiting for active jobs.
+    pub fn activate_upload_profile(&self, name: Option<String>) -> Result<(), String> {
+        let _guard = lock(&self.config_write_lock);
+        if self.has_pending_config_changes() {
+            return Err(
+                "apply or discard pending settings before switching upload profiles".into(),
+            );
+        }
+        let applied = self.applied_config().ok_or("config not loaded")?;
+        if applied.active_upload_profile == name {
+            return Ok(());
+        }
+        let mut cfg = (*applied).clone();
+        cfg.active_upload_profile = name;
+        cfg.validate_upload_profiles()?;
+        self.apply_upload_profiles(cfg)
+    }
+
+    fn apply_upload_profiles(&self, mut cfg: ConfigData) -> Result<(), String> {
+        cfg.apply_load_defaults();
+        let pool = self
+            .pool_manager()
+            .ok_or("connection pool is not available")?;
+        self.save_config_file(&cfg)?;
+        pool.update_config(&cfg)?;
+        lock(&self.state).config = Some(Arc::new(cfg));
+        if let Some(processor) = self.processor() {
+            processor.check_and_handle_provider_availability();
+        }
+        self.emit("config-updated", None);
+        Ok(())
     }
 
     fn apply_config_changes(self: &Arc<Self>, cfg: &ConfigData) -> Result<(), String> {
@@ -1000,6 +1067,7 @@ impl App {
     }
 
     pub fn apply_pending_config(self: &Arc<Self>) -> Result<(), String> {
+        let _guard = lock(&self.config_write_lock);
         let pending = lock(&self.state)
             .pending
             .clone()
@@ -1011,6 +1079,7 @@ impl App {
     }
 
     pub fn discard_pending_config(&self) -> Result<(), String> {
+        let _guard = lock(&self.config_write_lock);
         let mut s = lock(&self.state);
         if s.pending.take().is_none() {
             return Err("no pending configuration changes to discard".into());
