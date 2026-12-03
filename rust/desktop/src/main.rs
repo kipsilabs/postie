@@ -102,11 +102,23 @@ fn main() {
                 shutdown: running.shutdown,
             });
             let parsed = url.parse().map_err(|e: url::ParseError| e.to_string())?;
-            let window = WebviewWindowBuilder::new(tauri_app, "main", WebviewUrl::External(parsed))
-                .title("Postie")
-                .inner_size(1280.0, 820.0)
-                .min_inner_size(900.0, 600.0)
-                .build()?;
+            let builder =
+                WebviewWindowBuilder::new(tauri_app, "main", WebviewUrl::External(parsed))
+                    .title("Postie")
+                    .inner_size(1280.0, 820.0)
+                    .min_inner_size(900.0, 600.0);
+            #[cfg(target_os = "macos")]
+            let builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Transparent)
+                .transparent(true)
+                .effects(
+                    tauri::window::EffectsBuilder::new()
+                        .effect(tauri::window::Effect::LiquidGlassRegular)
+                        .effect(tauri::window::Effect::Sidebar)
+                        .build(),
+                )
+                .initialization_script("window.__POSTIE_MAC_DESKTOP__ = true;");
+            let window = builder.build()?;
             // files dropped on the window are queued by path (no copy through HTTP)
             let dropped = app_for_drop;
             let page = window.clone();

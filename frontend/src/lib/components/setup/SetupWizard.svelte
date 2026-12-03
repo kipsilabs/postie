@@ -79,7 +79,7 @@ const SLIDE_PX = 28;
 	<div class="wizard-panel animate-fade-in">
 		<!-- Header: logo, title and step indicator -->
 		<header class="wizard-header">
-			<img src={logo} alt="Postie UI" class="h-9 w-9 shrink-0" loading="lazy" />
+			<img src={logo} alt="Postie" class="postie-logo h-9 w-9 shrink-0" loading="lazy" />
 			<div class="min-w-0 flex-1">
 				<h1 class="truncate text-base font-semibold">
 					{$t("setup.wizard_title")}

@@ -4,6 +4,10 @@
 /* daisyUI's own rules at equal specificity.                            */
 /* ------------------------------------------------------------------ */
 @layer utilities {
+	[data-theme="postie-light"] .postie-logo {
+		filter: brightness(0.38) saturate(1.7);
+	}
+
 	/* Warning colour as readable text (WCAG AA on both surfaces) */
 	.text-warning-ink {
 		color: var(--warning-text);

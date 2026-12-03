@@ -1,0 +1,137 @@
+/* Keep native translucency in the sidebar and use glass for grouped controls. */
+html[data-platform="mac"][data-desktop="true"] {
+	--radius-box: 1rem;
+	--radius-field: 0.625rem;
+	--toolbar-height: 64px;
+	--sidebar-width: 210px;
+	--sidebar-rail-width: 64px;
+	--nav-item-height: 36px;
+	--nav-item-gap: 4px;
+	--nav-active-bg: color-mix(in oklab, var(--color-base-content) 13%, transparent);
+	--panel-fill: color-mix(in oklab, var(--color-base-200) 46%, var(--surface-content));
+	--glass-highlight: rgb(255 255 255 / 0.9);
+	--glass-edge: rgb(29 29 31 / 0.13);
+	--glass-shadow: rgb(32 42 57 / 0.14);
+	--glass-fill: color-mix(in oklab, var(--color-base-200) 82%, transparent);
+	--glass-sheen: rgb(255 255 255 / 0.55);
+	--glass-rim: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-edge);
+
+	&[data-theme="postie-light"] {
+		--color-base-100: #fbfcfe;
+		--color-base-200: #eef1f5;
+		--color-base-300: #dce1e8;
+	}
+
+	&[data-theme="postie-dark"] {
+		--color-base-100: #1b1d21;
+		--color-base-200: #25282e;
+		--color-base-300: #363b44;
+		--glass-highlight: rgb(255 255 255 / 0.24);
+		--glass-edge: rgb(255 255 255 / 0.10);
+		--glass-shadow: rgb(0 0 0 / 0.28);
+		--glass-fill: color-mix(in oklab, var(--color-base-300) 60%, transparent);
+		--glass-sheen: rgb(255 255 255 / 0.09);
+	}
+
+	& .app-shell {
+		gap: 0.625rem;
+		padding-inline-start: 0.625rem;
+	}
+
+	& .sidebar {
+		margin-block: 0.5rem 0.625rem;
+		border: 0;
+		border-radius: 1.25rem;
+		background: radial-gradient(ellipse at top left, var(--glass-sheen), transparent 60%), var(--sidebar-bg);
+		box-shadow: var(--glass-rim), 0 3px 12px var(--glass-shadow);
+	}
+
+	& .sidebar-strip {
+		padding-block: 1rem 0.625rem;
+	}
+
+	& .nav-indicator {
+		border-radius: 9999px;
+		box-shadow: var(--glass-rim);
+	}
+
+	& .nav-item {
+		border-radius: 9999px;
+	}
+
+	& .nav-item.active {
+		font-weight: 600;
+	}
+
+	& .sidebar-footer {
+		border-top-color: transparent;
+	}
+
+	& .shell-main {
+		border-start-start-radius: 1.25rem;
+		border-end-start-radius: 1.25rem;
+	}
+
+	& .toolbar {
+		width: 100%;
+		max-width: 80rem;
+		margin-inline: auto;
+		padding-inline: 1.5rem;
+		border: 0;
+		background: transparent;
+	}
+
+	& .toolbar .title {
+		font-size: 1.5rem;
+		font-weight: 650;
+		letter-spacing: -0.025em;
+	}
+
+	& .toolbar-cluster {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 3px;
+		border-radius: 9999px;
+		background: linear-gradient(160deg, var(--glass-sheen), transparent 75%), var(--glass-fill);
+		box-shadow: var(--glass-rim), 0 2px 6px var(--glass-shadow);
+	}
+
+	& .toolbar .btn {
+		height: 32px;
+		border-radius: 9999px;
+	}
+
+	& .toolbar .btn-square {
+		width: 32px;
+	}
+
+	& .toolbar-cluster .btn-ghost[aria-pressed="true"] {
+		background: var(--nav-active-bg);
+	}
+
+	& .shell-page {
+		padding-block-start: 0.75rem;
+	}
+
+	& .shell-page .settings-group {
+		background: var(--panel-fill);
+		box-shadow: none;
+	}
+
+	& .shell-page .section-label {
+		font-size: 0.875rem;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+
+	& .shell-page .input:has(input[type="search"]) {
+		border-radius: 9999px;
+		background: var(--panel-fill);
+	}
+
+	@media (prefers-reduced-transparency: reduce) {
+		--surface-body: var(--color-base-200);
+		--sidebar-tint: 100%;
+	}
+}

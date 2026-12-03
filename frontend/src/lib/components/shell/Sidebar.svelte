@@ -84,7 +84,7 @@ function handleNavClick(event: MouseEvent, disabled: boolean) {
 >
 	<div class="drag-spacer" aria-hidden="true"></div>
 	<div class="sidebar-strip">
-		<img src={logo} alt="" class="logo" />
+		<img src={logo} alt="" class="logo postie-logo" />
 		<span class="brand">Postie</span>
 		<button
 			bind:this={closeButton}

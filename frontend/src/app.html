@@ -4,25 +4,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="%sveltekit.assets%/favicon.png" />
+    <link rel="icon" href="%sveltekit.assets%/favicon.ico" />
     <script>
       // Runs before first paint: platform guess + theme, so there is no flash.
       (function () {
         var d = document.documentElement;
         try {
           var nav = navigator;
+          var macDesktop = window.__POSTIE_MAC_DESKTOP__ === true;
           var s = (
             ((nav.userAgentData && nav.userAgentData.platform) || nav.platform || "") +
             " " +
             nav.userAgent
           ).toLowerCase();
-          var os = /mac|iphone|ipad|ipod|darwin/.test(s)
+          var os = macDesktop || /mac|iphone|ipad|ipod|darwin/.test(s)
             ? "mac"
             : /windows|win32|win64/.test(s)
               ? "windows"
               : "linux";
           d.setAttribute("data-platform", os);
-          d.setAttribute("data-desktop", "false");
+          d.setAttribute("data-desktop", String(macDesktop));
         } catch (e) {
           d.setAttribute("data-platform", "linux");
           d.setAttribute("data-desktop", "false");
