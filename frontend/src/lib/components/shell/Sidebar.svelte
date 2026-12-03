@@ -1,5 +1,5 @@
 <script lang="ts">
-import { postieLogo } from "$lib/brand";
+import logo from "$lib/assets/images/logo.png";
 import { availableLocales, locale, setStoredLocale, t } from "$lib/i18n";
 import { Globe, LogOut, X } from "lucide-svelte";
 import { onMount, tick } from "svelte";
@@ -84,7 +84,7 @@ function handleNavClick(event: MouseEvent, disabled: boolean) {
 >
 	<div class="drag-spacer" aria-hidden="true"></div>
 	<div class="sidebar-strip">
-		<img src={postieLogo} alt="" class="logo postie-logo" />
+		<img src={logo} alt="" class="logo postie-logo" />
 		<span class="brand">Postie</span>
 		<button
 			bind:this={closeButton}

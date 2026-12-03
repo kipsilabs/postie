@@ -20,10 +20,6 @@ html[data-platform="mac"][data-desktop="true"] {
 		--color-base-100: #fbfcfe;
 		--color-base-200: #eef1f5;
 		--color-base-300: #dce1e8;
-
-		& .postie-logo {
-			filter: brightness(0.38) saturate(1.7);
-		}
 	}
 
 	&[data-theme="postie-dark"] {

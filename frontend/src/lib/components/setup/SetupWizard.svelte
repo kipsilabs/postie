@@ -1,5 +1,5 @@
 <script lang="ts">
-import { postieLogo } from "$lib/brand";
+import logo from "$lib/assets/images/logo.png";
 import { t } from "$lib/i18n";
 import { fly } from "$lib/motion";
 import { backend } from "$lib/api/models";
@@ -79,7 +79,7 @@ const SLIDE_PX = 28;
 	<div class="wizard-panel animate-fade-in">
 		<!-- Header: logo, title and step indicator -->
 		<header class="wizard-header">
-			<img src={postieLogo} alt="Postie UI" class="postie-logo h-9 w-9 shrink-0" loading="lazy" />
+			<img src={logo} alt="Postie" class="postie-logo h-9 w-9 shrink-0" loading="lazy" />
 			<div class="min-w-0 flex-1">
 				<h1 class="truncate text-base font-semibold">
 					{$t("setup.wizard_title")}

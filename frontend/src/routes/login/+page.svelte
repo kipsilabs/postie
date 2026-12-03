@@ -46,7 +46,7 @@ async function submit(event: SubmitEvent) {
 <svelte:head><title>{$t("common.auth.signIn")} · Postie</title></svelte:head>
 <div class="login-wrap">
 	<div class="login-panel animate-fade-up">
-		<img src={logo} alt="Postie" class="mx-auto h-14 w-14 object-contain" />
+		<img src={logo} alt="Postie" class="postie-logo mx-auto h-14 w-14 object-contain" />
 		<h1 class="mt-3 text-center text-lg font-semibold">{$t(registration ? "common.auth.createAdmin" : "common.auth.signIn")}</h1>
 		{#if registration}<p class="mt-1 text-center text-sm text-base-content/65">{$t("common.auth.bootstrapDescription")}</p>{/if}
 		{#if error}<p class="alert alert-error alert-soft mt-4 py-2 text-sm animate-fade-in" role="alert">{error}</p>{/if}
