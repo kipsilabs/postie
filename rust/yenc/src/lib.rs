@@ -1,9 +1,9 @@
-//! Article wire encoding, ported from `internal/article` (`EncodeWire`) on the vendored rapidyenc.
+//! Article wire encoding, ported from `internal/article` (`EncodeWire`) on `simd-yenc`.
 
 #![forbid(unsafe_code)]
 
 /// yEnc line length used by `mnightingale/rapidyenc`'s `NewEncoder`.
-const LINE_LENGTH: usize = 128;
+const LINE_LENGTH: u16 = 128;
 
 /// Encodes one article as posted: header lines, blank line, `=ybegin`, `=ypart`, yEnc data, `=yend`.
 ///
@@ -29,7 +29,7 @@ pub fn encode_wire(
     )
     .map_err(|e| format!("error creating encoder: {e}"))?;
 
-    let mut out = Vec::with_capacity(header.len() + body.len() + body.len() / 32 + 256);
+    let mut out = Vec::with_capacity(header.len() + body.len() + body.len() / 20 + 256);
     out.extend_from_slice(header.as_bytes());
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(
@@ -41,22 +41,13 @@ pub fn encode_wire(
         .as_bytes(),
     );
 
-    // Go's wrapper encodes with is_end=0 and holds back a trailing space/tab, which must be
-    // escaped when it ends the data.
-    let mut column = 0;
-    let start = out.len();
-    rapidyenc_sys::encode_ex(LINE_LENGTH, &mut column, body, false, &mut out);
-    if out.len() > start && matches!(out[out.len() - 1], b'\t' | b' ') {
-        let last = out.pop().unwrap_or(b' ');
-        out.push(b'=');
-        out.push(last.wrapping_add(64));
-    }
+    simd_yenc::encode_into(body, LINE_LENGTH, &mut out);
 
     let processed = body.len() as i64;
     out.extend_from_slice(
         format!(
             "\r\n=yend size={part_size} part={part_number} pcrc32={:08x}\r\n",
-            crc32fast::hash(body)
+            simd_yenc::crc32(0, body)
         )
         .as_bytes(),
     );
@@ -110,7 +101,7 @@ mod tests {
             s,
             format!(
                 "Subject: x\r\n\r\n=ybegin part=1 total=1 line=128 size=4 name=f.bin\r\n=ypart begin=1 end=4\r\n*+,-\r\n=yend size=4 part=1 pcrc32={:08x}\r\n",
-                crc32fast::hash(&[0, 1, 2, 3])
+                simd_yenc::crc32(0, &[0, 1, 2, 3])
             )
         );
     }

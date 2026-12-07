@@ -19,7 +19,7 @@ Postie is designed to efficiently upload binary files to Usenet with a focus on:
 
 - **Web interface** for setup, uploads, the queue, metrics and logs, also packaged as a desktop app
 - Several servers at once, with separate verify-only servers on other backbones
-- yEnc encoding with rapidyenc (SIMD) and pipelined NNTP posting over TLS
+- yEnc encoding with [simd-yenc](https://github.com/infinidysk/simd-yenc) (SIMD) and pipelined NNTP posting over TLS
 - Built-in PAR2 creation, overlapped with the upload
 - Post verification (`STAT`) during and after the upload, with automatic reposts
 - Three obfuscation policies, for files and PAR2 separately
