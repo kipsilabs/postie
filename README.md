@@ -95,8 +95,8 @@ For detailed documentation, installation instructions, configuration options, an
 
 - **Rust** (stable, edition 2024) via [rustup](https://rustup.rs)
 - **[Bun](https://bun.sh)** for the frontend (do not use npm)
-- **CMake** and a C/C++ toolchain, used by `aws-lc-sys` if building TLS from source
-  (Xcode command line tools on macOS, MSVC Build Tools on Windows)
+- A C compiler, used by `aws-lc-sys` (rustls) (Xcode command line tools on macOS,
+  MSVC Build Tools on Windows)
 - For the desktop app: the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/)
   and `cargo install tauri-cli --version "^2"`
 

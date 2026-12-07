@@ -14,8 +14,6 @@ RUN bun run build
 # ---- backend ----
 # bookworm (glibc 2.36) builds a binary that runs on the noble runtime below (glibc 2.39).
 FROM rust:1-bookworm AS backend-builder
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    apt-get update -qq && apt-get install -y --no-install-recommends cmake
 WORKDIR /app/rust
 COPY rust/ ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
