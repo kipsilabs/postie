@@ -15,7 +15,7 @@ const FeatureList: FeatureItem[] = [
     Svg: require('@site/static/img/throughput.svg').default,
     description: (
       <>
-        Written in Rust, with SIMD yEnc encoding (rapidyenc), pipelined NNTP posting and
+        Written in Rust, with SIMD yEnc encoding (simd-yenc), pipelined NNTP posting and
         PAR2 creation that runs while the file uploads.
       </>
     ),

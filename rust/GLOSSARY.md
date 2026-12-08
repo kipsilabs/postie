@@ -9,6 +9,6 @@
 | processor | queue worker driving post + par2 + nzb | `processor` |
 | watcher | folder watcher enqueuing files | `watcher` |
 | EncodeWire | pure core of `Article.Encode`: header lines + blank line + yEnc part | `postie_yenc::encode_wire` |
-| rapidyenc | C yEnc SIMD encoder (vendored, `rust/vendor/rapidyenc`) | `rapidyenc_sys::encode_ex` |
+| rapidyenc | pure-Rust SIMD yEnc encoder (`simd-yenc`) | `simd_yenc::encode_into` |
 
 (extend as units bring new terms)

@@ -187,7 +187,7 @@ Upgrade with `brew update && brew upgrade kipsilabs/postie/postie`.
 
 ## Building from source
 
-You need Rust (stable), [Bun](https://bun.sh), CMake and a C/C++ toolchain:
+You need Rust (stable), [Bun](https://bun.sh) and a C compiler (used by `aws-lc-sys` for TLS):
 
 ```bash
 git clone https://github.com/kipsilabs/postie.git

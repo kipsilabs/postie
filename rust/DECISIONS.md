@@ -44,7 +44,7 @@ Decision: Proceed with the full rewrite, upload path first. PAR2 speed is an ope
 Consequences: Prototype caveats stay open: it omits SQLite state, NZB writing, retries and verification, and the measured gap is loopback only. Re-measure the real app against the same harness at each wave.
 
 ## ADR-010: yEnc via C rapidyenc over FFI
-Status: accepted (2026-11-19) — supersedes the scalar-first leaning in ADR-003 for yEnc
+Status: superseded by ADR-025 (2026-12-07); was accepted (2026-11-19) — supersedes the scalar-first leaning in ADR-003 for yEnc
 Decision: Wrap C rapidyenc (animetosho, built with cmake, static link) behind one small `unsafe` module. Keep the scalar Rust encoder as the portable fallback and as a test oracle. CRC32 via `crc32fast`.
 Consequences: Build needs cmake and a C++ toolchain (the Go app already needs C++ via cgo). Test non-AVX512 CPUs and a force-portable switch.
 
@@ -120,3 +120,9 @@ Consequences: `rust/app` (the proxy front door) is no longer the path to the lif
 ## ADR-024: Frontend ships beside the binary, not embedded
 Decision: `postie-web` serves `POSTIE_FRONTEND_DIR`, else a `frontend/` directory next to the executable, else `frontend/build` in the source tree. Release archives contain the binary plus `frontend/`. `rust/app` (the proxy front door) is removed per ADR-023.
 Consequences: no build-order coupling between `bun run build` and `cargo build` in CI. Single-file embedding (rust-embed behind a feature) can be added later if wanted.
+
+## ADR-025: yEnc via simd-yenc
+Status: accepted (2026-12-07) — supersedes ADR-010
+Context: ADR-010 chose C rapidyenc because scalar Rust yEnc cost too much CPU (ADR-009). `simd-yenc` 0.2 (MIT, crates.io) ports rapidyenc's encoder to Rust with the same runtime-dispatched SIMD kernels (x86-64 SSE2 to AVX-512 VBMI2, arm64 NEON, scalar fallback) and byte-identical output, plus a SIMD CRC-32. On an M4 Pro it encodes a 750 KB article about 9% faster than rapidyenc, and an end-to-end 4 GiB upload uses less CPU and ~15-18% less peak RSS, because `encode_into` writes into spare capacity instead of resizing and zero-filling a worst-case buffer.
+Decision: `postie-yenc` calls `simd_yenc::encode_into` and `simd_yenc::crc32`. `rust/rapidyenc-sys` and `rust/vendor/rapidyenc` are removed; `postie-yenc` stays `#![forbid(unsafe_code)]` and has no FFI boundary.
+Consequences: yEnc needs no cmake or C++ toolchain; `aws-lc-sys` (rustls) still needs a C compiler. Kernel selection and the non-AVX512 testing ADR-010 asked for are covered by simd-yenc's CI (Intel SDE CPU models).

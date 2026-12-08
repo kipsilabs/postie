@@ -1811,8 +1811,7 @@ dependencies = [
 name = "postie-yenc"
 version = "0.1.0"
 dependencies = [
- "crc32fast",
- "rapidyenc-sys",
+ "simd-yenc",
 ]
 
 [[package]]
@@ -2024,13 +2023,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rapidyenc-sys"
-version = "0.1.0"
-dependencies = [
- "cmake",
 ]
 
 [[package]]
@@ -2496,6 +2488,15 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "simd-yenc"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cec86c14a464354155b59db723e7edfb28bc50a97ab4e79d97a5f6b7158de5b0"
+dependencies = [
+ "crc32fast",
+]
 
 [[package]]
 name = "simd_cesu8"

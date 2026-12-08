@@ -1,7 +1,7 @@
 //! The Rust port of `internal/article/`.
 //!
-//! `encode_wire` ports `EncodeWire` (the pure core of `Article.Encode`) on top of the vendored C
-//! rapidyenc encoder through `rapidyenc-sys` (ADR-010); the generators are plain Rust.
+//! `encode_wire` ports `EncodeWire` (the pure core of `Article.Encode`) on top of
+//! `simd-yenc` through `postie-yenc`; the generators are plain Rust.
 
 #![forbid(unsafe_code)]
 

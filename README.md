@@ -12,7 +12,7 @@ A high-performance Usenet binary poster written in Rust, inspired by Nyuu-Obfusc
 ## Features
 
 - Multi-server support with automatic failover
-- Yenc encoding using rapidyenc for high performance
+- SIMD yEnc encoding using [simd-yenc](https://github.com/infinidysk/simd-yenc) for high performance
 - Post checking with multiple attempts
 - Configurable segment size
 - Automatic retry on failure
@@ -95,8 +95,8 @@ For detailed documentation, installation instructions, configuration options, an
 
 - **Rust** (stable, edition 2024) via [rustup](https://rustup.rs)
 - **[Bun](https://bun.sh)** for the frontend (do not use npm)
-- **CMake** and a C/C++ toolchain, used to build the vendored rapidyenc encoder
-  (Xcode command line tools on macOS, MSVC Build Tools on Windows)
+- A C compiler, used by `aws-lc-sys` (rustls) (Xcode command line tools on macOS,
+  MSVC Build Tools on Windows)
 - For the desktop app: the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/)
   and `cargo install tauri-cli --version "^2"`
 
