@@ -804,7 +804,7 @@ impl Poster {
                 ),
                 Ok(Some(recs)) => {
                     return Ok(Some(
-                        self.recovered(ctx, path, file_number, file, size, &recs, nzb)
+                        self.recovered(ctx, path, display, file_number, file, size, &recs, nzb)
                             .await,
                     ));
                 }
@@ -843,6 +843,7 @@ impl Poster {
         &self,
         ctx: &CancellationToken,
         path: &Path,
+        display: &str,
         file_number: i64,
         file: Arc<File>,
         size: i64,
@@ -850,11 +851,16 @@ impl Poster {
         nzb: &Arc<Generator>,
     ) -> Prepared {
         let original = base_name(path);
+        let nzb_key = if display.is_empty() {
+            original.clone()
+        } else {
+            display.to_string()
+        };
         let all: Vec<Article> = recs
             .iter()
             .map(|r| {
                 let mut a = article_from_record(r);
-                a.original_name = original.clone();
+                a.original_name = nzb_key.clone();
                 a.file_number = file_number;
                 a
             })
