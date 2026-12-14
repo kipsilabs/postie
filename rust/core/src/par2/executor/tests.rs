@@ -147,6 +147,34 @@ fn set_block_size_respects_config_the_slice_cap_and_alignment() {
     );
 }
 
+/// PAR2 encode cost is recovery blocks x input bytes, so one folder-wide set at 10 MiB slices is
+/// quadratic in the folder size (issue #319). Folder sets stay near FOLDER_SET_TARGET_SLICES.
+#[test]
+fn big_folder_sets_are_capped_to_the_target_slice_count() {
+    let ex = NativeExecutor::new(
+        750_000,
+        Par2Config {
+            slice_size: 10 * 1024 * 1024,
+            ..cfg()
+        },
+        None,
+    );
+    let total = 63u64 << 30;
+    let block = ex.compute_set_block_size(total, 8u64 << 30);
+    assert_eq!(block % 128, 0);
+    assert!(
+        total.div_ceil(block) <= FOLDER_SET_TARGET_SLICES,
+        "{} slices",
+        total.div_ceil(block)
+    );
+    // a folder already under the target keeps the configured slice size
+    let small = 10u64 << 30;
+    assert_eq!(
+        ex.compute_set_block_size(small, 8u64 << 30),
+        10 * 1024 * 1024
+    );
+}
+
 #[tokio::test]
 async fn create_writes_a_set_next_to_the_source_and_reuses_it_next_time() {
     let d = tmp();
@@ -451,8 +479,8 @@ async fn progress_is_reported_and_removed_and_cancellation_is_surfaced() {
 /// total_size / block suggests; the block must grow until the real count fits PAR2's limit.
 #[test]
 fn set_block_size_grows_until_the_per_file_slice_count_fits() {
-    // 29,000 tiny files plus one large file: the size-only estimate overflows the slice limit
-    let mut sizes = vec![30_000u64; 29_000];
+    // 32,000 tiny files plus one large file: the size-only estimate overflows the slice limit
+    let mut sizes = vec![30_000u64; 32_000];
     sizes.push(8_000_000_000);
     let total: u64 = sizes.iter().sum();
     let ex = NativeExecutor::new(750_000, cfg(), None);
