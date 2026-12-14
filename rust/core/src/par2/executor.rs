@@ -19,6 +19,11 @@ use crate::progress::{JobProgress, ProgressType};
 
 /// The PAR2 specification's limit on data + recovery blocks (16-bit identifiers: 2^15).
 pub const MAX_PAR2_BLOCKS: u64 = 32768;
+/// Slice count a folder-wide set is steered towards. Encode cost is recovery blocks x input bytes and
+/// recovery blocks scale with the slice count, so an uncapped set is quadratic in the folder size: a
+/// 63 GiB folder at 10 MiB slices needs ~323 recovery blocks (~19 min on 10 cores) where this target
+/// needs ~205. The price is coarser repair: a lost article invalidates a larger slice.
+pub const FOLDER_SET_TARGET_SLICES: u64 = 4096;
 /// Slice sizes are multiples of this so every SIMD stride divides them.
 const SIMD_SAFE_ALIGNMENT: u64 = 128;
 
@@ -443,14 +448,14 @@ impl NativeExecutor {
     }
 
     /// Slice size for a multi-file set: the configured size when it fits the largest file, else derived
-    /// from the total; capped to stay under 2^15 slices and SIMD-aligned. 0 when no safe size exists.
+    /// from the total; grown to stay near [`FOLDER_SET_TARGET_SLICES`] (always under the 2^15 PAR2 limit) and SIMD-aligned. 0 when no safe size exists.
     pub fn compute_set_block_size(&self, total_size: u64, max_file_size: u64) -> u64 {
         let mut block = match u64::try_from(self.cfg.slice_size) {
             Ok(c) if c > 0 && c <= max_file_size => c,
             _ => calculate_par_block_size(total_size, self.article_size),
         };
-        if block > 0 && total_size / block >= MAX_PAR2_BLOCKS {
-            block = total_size / (MAX_PAR2_BLOCKS - 1) + 1;
+        if block > 0 && total_size.div_ceil(block) > FOLDER_SET_TARGET_SLICES {
+            block = total_size.div_ceil(FOLDER_SET_TARGET_SLICES);
         }
         if max_file_size > 0 && block > max_file_size {
             if max_file_size < SIMD_SAFE_ALIGNMENT {

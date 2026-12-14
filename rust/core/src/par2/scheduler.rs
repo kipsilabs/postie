@@ -39,7 +39,17 @@ impl Scheduler {
         cancel: &CancellationToken,
         fut: impl Future<Output = Result<T, ExecError>>,
     ) -> Result<T, ExecError> {
-        self.queued.fetch_add(1, Ordering::SeqCst);
+        let waiting = self.queued.fetch_add(1, Ordering::SeqCst) + 1;
+        if self.sem.available_permits() == 0 {
+            crate::logx::info(
+                &format!(
+                    "PAR2 job waiting for a slot: active={} queued={waiting} capacity={}",
+                    self.active(),
+                    self.capacity
+                ),
+                &[("component", "par2".into())],
+            );
+        }
         let permit = tokio::select! {
             () = cancel.cancelled() => {
                 self.queued.fetch_sub(1, Ordering::SeqCst);

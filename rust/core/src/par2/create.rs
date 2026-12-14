@@ -741,13 +741,25 @@ fn create_tuned(
         tuning,
     };
     let mut volumes = VolumeWriters::create(output, &set_id, opts.num_recovery)?;
+    // hashing is done with the scan above; every pass below is encoding work
+    report("hashing", 1.0);
     let mut first_exp = 0usize;
     for (ci, chunk) in chunks.iter().enumerate() {
+        crate::logx::info(
+            &format!(
+                "PAR2 encoding pass {}/{}: recoveryBlocks={} of {}",
+                ci + 1,
+                chunks.len(),
+                chunk.len(),
+                opts.num_recovery
+            ),
+            &[("component", "par2".into())],
+        );
         let pass = (|| -> Result<()> {
             check(cancel)?;
             let base = ci as f64 / chunks.len() as f64;
             let scale = 1.0 / chunks.len() as f64;
-            let on_progress = |p: f64| report("hashing", base + p * scale);
+            let on_progress = |p: f64| report("encoding", base + p * scale);
             let cols = run_pass(cancel, &plan, &mut files, chunk, ci == 0, &on_progress)?;
             // this pass's recovery blocks go to disk now and are dropped before the next pass
             volumes.write_chunk(first_exp, chunk.len(), &cols)
@@ -758,7 +770,6 @@ fn create_tuned(
         }
         first_exp += chunk.len();
     }
-    report("hashing", 1.0);
     report("encoding", 1.0);
 
     report("writing", 0.0);

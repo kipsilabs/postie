@@ -288,7 +288,7 @@ fn cancellation_stops_creation_and_leaves_no_set() {
     // cancelling mid-run (from the progress callback) also aborts
     let c2 = CancellationToken::new();
     let cb = |phase: &str, p: f64| {
-        if phase == "hashing" && p > 0.0 && p < 1.0 {
+        if phase == "encoding" && p > 0.0 && p < 1.0 {
             c2.cancel();
         }
     };
@@ -326,6 +326,47 @@ fn progress_reports_phases_in_order_and_finishes_at_one() {
         .map(|(_, v)| *v)
         .collect();
     assert!(hashing.windows(2).all(|w| w[0] <= w[1]) && *hashing.last().unwrap() == 1.0);
+}
+
+/// Every pass over the inputs is encoding work: reporting it as "hashing" pinned the bar at the end of
+/// the hashing band for the whole run, so a long multi-pass set looked hung (issue #319).
+#[test]
+fn passes_report_encoding_progress_and_hashing_ends_before_them() {
+    let dir = tmp();
+    let inputs = write_inputs(&dir, &[("a.bin", 1, 200_000)]);
+    let seen = Mutex::new(Vec::<(String, f64)>::new());
+    let cb = |p: &str, v: f64| seen.lock().unwrap().push((p.to_string(), v));
+    let o = Options {
+        memory_limit: 4096,
+        ..opts(4096, 4)
+    };
+    create_with_names(
+        &CancellationToken::new(),
+        &dir.join("set.par2"),
+        &inputs,
+        &o,
+        Some(&cb),
+    )
+    .unwrap();
+    let seen = seen.into_inner().unwrap();
+    let first_enc = seen.iter().position(|(p, _)| p == "encoding").unwrap();
+    assert!(
+        seen[..first_enc]
+            .iter()
+            .any(|(p, v)| p == "hashing" && *v == 1.0)
+    );
+    assert!(seen[first_enc..].iter().all(|(p, _)| p != "hashing"));
+    let enc: Vec<f64> = seen
+        .iter()
+        .filter(|(p, _)| p == "encoding")
+        .map(|(_, v)| *v)
+        .collect();
+    assert!(enc.windows(2).all(|w| w[0] <= w[1]), "{enc:?}");
+    assert!(
+        enc.iter().any(|v| *v > 0.0 && *v < 1.0),
+        "progress inside the passes: {enc:?}"
+    );
+    assert_eq!(*enc.last().unwrap(), 1.0);
 }
 
 /// A folder with thousands of files must not spawn a thread per file (macOS caps a process at
