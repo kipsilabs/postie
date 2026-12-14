@@ -194,7 +194,8 @@ pub fn plan_articles(
             file.size,
             &f_name,
             file.file_number,
-            &file_name,
+            // keyed by relative path so same-name files in different subfolders stay separate NZB entries
+            subject_name,
             custom_headers.clone(),
         );
         if cfg.obfuscation_policy == "full" {
@@ -290,6 +291,15 @@ mod tests {
                 < 5
         );
         assert_eq!(a[0].message_id.len(), 32 + 1 + 8 + 1 + 3);
+    }
+
+    #[test]
+    fn original_name_is_the_relative_path_so_same_name_files_stay_distinct() {
+        let a = plan(&cfg(), "/d/A/same.txt", 10, "t/A/same.txt").unwrap();
+        let b = plan(&cfg(), "/d/B/same.txt", 10, "t/B/same.txt").unwrap();
+        assert_eq!(a[0].original_name, "t/A/same.txt");
+        assert_ne!(a[0].original_name, b[0].original_name);
+        assert_eq!(a[0].file_name, "same.txt");
     }
 
     #[test]
