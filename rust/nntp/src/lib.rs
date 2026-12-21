@@ -47,6 +47,18 @@ impl NntpError {
     pub fn is_retryable(&self) -> bool {
         matches!(self, Self::Connect(_) | Self::Disconnected | Self::Timeout)
     }
+
+    /// True when a `POST` was refused because the server already knows the Message-ID (typically
+    /// `441 ... 435 Already exists`). That does not prove the article is retrievable yet.
+    pub fn is_duplicate(&self) -> bool {
+        let Self::PostRejected { text, .. } = self else {
+            return false;
+        };
+        let text = text.to_ascii_lowercase();
+        text.contains("already exists")
+            || text.contains("duplicate")
+            || text.split_whitespace().any(|word| word == "435")
+    }
 }
 
 /// Connects, reads the greeting and authenticates once, then hangs up; the elapsed time is the
@@ -167,6 +179,23 @@ mod tests {
         assert_eq!(e.key(), "h:563");
         e.username = "u".into();
         assert_eq!(e.key(), "h:563+u");
+    }
+
+    #[test]
+    fn duplicate_refusals() {
+        let refused = |text: &str| NntpError::PostRejected {
+            code: 441,
+            text: text.into(),
+        };
+        for text in [
+            "Article posting failed (posting error: article rejected: 435 Already exists in history)",
+            "435 Duplicate",
+            "Already Exists",
+        ] {
+            assert!(refused(text).is_duplicate(), "{text}");
+        }
+        assert!(!refused("posting failed: <a435b@x> line too long").is_duplicate());
+        assert!(!NntpError::Disconnected.is_duplicate());
     }
 
     #[test]

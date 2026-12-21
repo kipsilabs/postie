@@ -233,7 +233,7 @@ Articles that are not visible yet are checked again later, with exponential back
 ```yaml
 post_check:
   deferred_check_delay: 30s # first re-check
-  deferred_max_retries: 5
+  deferred_max_retries: 5 # then one final, slower recheck (20 minutes later by default)
   deferred_max_backoff: 5m
   deferred_check_interval: 2m # how often the deferred worker runs
   deferred_batch_size: 10000 # articles per run

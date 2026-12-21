@@ -241,7 +241,7 @@
 			"deferred_check_delay": "Retraso Inicial de Reverificación",
 			"deferred_check_delay_description": "Tiempo de espera antes de la primera reverificación diferida (ej., 30s, 5m)",
 			"deferred_max_retries": "Máximo de Reintentos Diferidos",
-			"deferred_max_retries_description": "Número máximo de intentos de reverificación diferida antes de marcar como fallido",
+			"deferred_max_retries_description": "Intentos de reverificación diferida antes de una última reverificación más lenta (20 minutos después por defecto) y de marcar como fallido",
 			"deferred_max_backoff": "Retroceso Máximo",
 			"deferred_max_backoff_description": "Retraso máximo entre reverificaciones diferidas (límite de retroceso exponencial)",
 			"deferred_check_interval": "Intervalo de Sondeo del Worker",

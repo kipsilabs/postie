@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 use rusqlite::params;
 
@@ -74,6 +74,7 @@ impl Stater for FakeStater {
 struct FakeReposter {
     reposted: Mutex<Vec<String>>,
     fail: Mutex<Option<RepostError>>,
+    attempts: AtomicUsize,
     stater: Mutex<Option<Arc<FakeStater>>>,
 }
 impl Reposter for FakeReposter {
@@ -82,6 +83,7 @@ impl Reposter for FakeReposter {
         rec: &'a ArticleRecord,
     ) -> BoxFut<'a, std::result::Result<(), RepostError>> {
         Box::pin(async move {
+            self.attempts.fetch_add(1, Ordering::SeqCst);
             if let Some(e) = self.fail.lock().unwrap().clone() {
                 return Err(e);
             }
@@ -396,6 +398,98 @@ async fn a_transient_repost_error_consumes_an_attempt() {
 }
 
 #[tokio::test]
+async fn a_duplicate_refusal_stops_reposting_and_leaves_stat_to_decide() {
+    let e = env(&["m1"]);
+    *e.reposter.fail.lock().unwrap() = Some(RepostError::Duplicate("435".into()));
+    let tf = e.file("t", "f", 3, "");
+    e.svc.verify_file(&Env::cancel(), &tf).await.unwrap();
+    let t = Utc::now() + Duration::minutes(1);
+    e.svc.process_due_failures(&Env::cancel(), t).await.unwrap();
+    let t = t + Duration::hours(1);
+    let f = e
+        .store
+        .claim_due_failures("x", Duration::minutes(1), 10, t)
+        .unwrap()
+        .remove(0);
+    // never resolved on the refusal alone: STAT still says missing
+    assert_eq!(
+        (f.repost_count, f.deferred_count, f.last_error.as_str()),
+        (2, 1, "article still missing")
+    );
+    // the lease taken above expires, then the next cycle only STATs
+    let t = t + Duration::hours(1);
+    e.store.reclaim_expired_leases(t).unwrap();
+    e.svc.process_due_failures(&Env::cancel(), t).await.unwrap();
+    assert_eq!(e.reposter.attempts.load(Ordering::SeqCst), 1);
+
+    e.stater.mark_present("m1");
+    e.svc
+        .process_due_failures(&Env::cancel(), t + Duration::hours(1))
+        .await
+        .unwrap();
+    assert_eq!(
+        e.store
+            .count_failures("t", "f", ts::FAILURE_PENDING)
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        e.store
+            .count_failures("t", "f", ts::FAILURE_FAILED)
+            .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn the_last_recheck_waits_long_enough_for_slow_providers() {
+    let db_env = env(&["m1"]);
+    let mut svc = Service::new(
+        db_env.store.clone(),
+        db_env.stater.clone(),
+        db_env.reposter.clone(),
+        Config::default(),
+        "w2",
+    );
+    svc.set_cleaner(db_env.cleaner.clone());
+    *db_env.reposter.fail.lock().unwrap() = Some(RepostError::Duplicate("435".into()));
+    let tf = db_env.file("t", "f", 3, "");
+    svc.verify_file(&Env::cancel(), &tf).await.unwrap();
+    // drive the recheck schedule at exactly the due times
+    let start = Utc::now() + Duration::seconds(10);
+    let mut t = start;
+    let mut last = start;
+    while db_env
+        .store
+        .count_failures("t", "f", ts::FAILURE_PENDING)
+        .unwrap()
+        > 0
+    {
+        let next: String = db_env
+            .db
+            .lock()
+            .query_row(
+                "SELECT next_attempt_at FROM verification_failures WHERE state = 'pending'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        t = DateTime::parse_from_rfc3339(&next)
+            .map_or(t, |n| n.with_timezone(&Utc))
+            .max(t)
+            + Duration::seconds(1);
+        last = t;
+        svc.process_due_failures(&Env::cancel(), t).await.unwrap();
+    }
+    // the reported provider needed ~17 minutes
+    assert!(
+        last - start > Duration::minutes(20),
+        "gave up after {}s",
+        (last - start).num_seconds()
+    );
+}
+
+#[tokio::test]
 async fn exhausted_rechecks_fail_the_article_the_file_and_the_item() {
     let e = env(&["m1"]);
     e.item("ci", "pending_verification");
@@ -403,7 +497,8 @@ async fn exhausted_rechecks_fail_the_article_the_file_and_the_item() {
     let tf = e.file("t", "f", 3, "ci");
     e.svc.verify_file(&Env::cancel(), &tf).await.unwrap();
     let mut t = Utc::now() + Duration::minutes(1);
-    for _ in 0..3 {
+    // 3 rechecks plus the final slow one
+    for _ in 0..4 {
         t += Duration::hours(1);
         e.store.reclaim_expired_leases(t).unwrap();
         e.svc.process_due_failures(&Env::cancel(), t).await.unwrap();
@@ -605,6 +700,20 @@ fn backoff_doubles_up_to_the_cap() {
     let secs = |n| e.svc.backoff(n).num_seconds();
     assert_eq!((secs(0), secs(1), secs(2), secs(3)), (30, 60, 120, 240));
     assert_eq!((secs(4), secs(40)), (300, 300), "capped at max_backoff");
+}
+
+#[test]
+fn the_final_recheck_stretches_only_short_backoffs() {
+    let mut e = env(&[]);
+    for (max, want) in [
+        (Duration::milliseconds(500), Duration::seconds(2)),
+        (Duration::minutes(5), Duration::minutes(20)),
+        (Duration::hours(1), Duration::hours(1)),
+        (Duration::hours(24), Duration::hours(24)),
+    ] {
+        e.svc.cfg.max_backoff = max;
+        assert_eq!(e.svc.final_recheck_delay(), want, "max_backoff {max}");
+    }
 }
 
 fn pending(file: &str, state: &str, articles: i64, open: i64, next: Option<&str>) -> PendingFile {

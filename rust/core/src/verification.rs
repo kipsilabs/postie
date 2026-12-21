@@ -42,13 +42,15 @@ pub trait Stater: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RepostError {
     SourceMissing(String),
+    /// The server already has the Message-ID, so re-posting again cannot help.
+    Duplicate(String),
     Other(String),
 }
 
 impl std::fmt::Display for RepostError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::SourceMissing(m) | Self::Other(m) => f.write_str(m),
+            Self::SourceMissing(m) | Self::Duplicate(m) | Self::Other(m) => f.write_str(m),
         }
     }
 }
@@ -72,6 +74,7 @@ impl Reposter for crate::poster::Reposter {
                 .await
                 .map_err(|e| match e {
                     crate::poster::PostError::SourceMissing(m) => RepostError::SourceMissing(m),
+                    crate::poster::PostError::Duplicate(m) => RepostError::Duplicate(m),
                     other => RepostError::Other(other.to_string()),
                 })
         })
@@ -99,7 +102,8 @@ pub struct Config {
     /// Base delay between STAT-only rechecks; grows exponentially up to `max_backoff`.
     pub deferred_backoff: Duration,
     pub max_backoff: Duration,
-    /// STAT-only rechecks before the article (and its file) is permanently failed.
+    /// Backed-off STAT-only rechecks; one final slow one follows before the article (and its file)
+    /// is permanently failed.
     pub max_deferred_checks: i64,
     /// How long a claimed batch is owned before another worker may reclaim it.
     pub lease_duration: Duration,
@@ -171,6 +175,10 @@ const RECONCILE_EVERY_TICKS: u64 = 20;
 /// Consecutive cycles the busy gate may defer before a full cycle is forced (~5 minutes): without
 /// it a continuously saturated upload pool would starve verification and repost recovery forever.
 const MAX_BUSY_SKIPS: usize = 20;
+/// The final recheck waits this many times `max_backoff`...
+const FINAL_RECHECK_BACKOFFS: i32 = 4;
+/// ...but is never stretched past this many minutes, unless `max_backoff` itself is longer.
+const FINAL_RECHECK_CAP_MINUTES: i64 = 20;
 /// Shortest sleep between cycles, so an overdue file the cycle could not take (busy gate, error)
 /// does not spin the loop.
 const MIN_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
@@ -388,6 +396,12 @@ impl Service {
             .map(Duration::milliseconds)
             .filter(|b| *b > Duration::zero() && *b <= self.cfg.max_backoff)
             .unwrap_or(self.cfg.max_backoff)
+    }
+
+    fn final_recheck_delay(&self) -> Duration {
+        let max = self.cfg.max_backoff;
+        let cap = max.max(Duration::minutes(FINAL_RECHECK_CAP_MINUTES));
+        (max * FINAL_RECHECK_BACKOFFS).min(cap)
     }
 
     /// Reflects a transfer's terminal verification outcome onto its completed item and, on full
@@ -716,6 +730,20 @@ impl Service {
                         f.message_id
                     ));
                 }
+                Err(RepostError::Duplicate(e)) => {
+                    // Accepted earlier but not visible yet. STAT stays the judge (resolving here
+                    // could clean up originals for an article nobody can fetch), only re-posting stops.
+                    crate::logx::info(
+                        "Server already has this article, waiting for it to become visible",
+                        &[
+                            ("messageID", f.message_id.clone().into()),
+                            ("answer", e.into()),
+                        ],
+                    );
+                    f.repost_count = self.cfg.max_reposts;
+                    // the refused re-post took time, so schedule from now, not from cycle start
+                    return self.defer_or_fail(f, self.now());
+                }
                 Err(RepostError::Other(e)) => {
                     // consume an attempt so persistent errors stay bounded by max_reposts
                     f.repost_count += 1;
@@ -730,16 +758,23 @@ impl Service {
     }
 
     /// Schedules the next STAT-only recheck with backoff, or permanently fails the failure once
-    /// rechecks are exhausted.
+    /// rechecks are exhausted. The last of the `max_deferred_checks` is followed by one final slow
+    /// recheck: some providers need far longer than the backoff window to show an article, and a
+    /// STAT is cheap compared with failing a good upload.
     fn defer_or_fail(&self, mut f: VerificationFailure, now: DateTime<Utc>) {
         f.deferred_count += 1;
-        if f.deferred_count >= self.cfg.max_deferred_checks {
+        if f.deferred_count > self.cfg.max_deferred_checks {
             f.state = ts::FAILURE_FAILED.into();
             f.next_attempt_at = now;
             f.last_error = "NNTP STAT returned 430 through the last deferred recheck".into();
         } else {
             f.state = ts::FAILURE_PENDING.into();
-            f.next_attempt_at = now + self.backoff(f.deferred_count - 1);
+            f.next_attempt_at = now
+                + if f.deferred_count == self.cfg.max_deferred_checks {
+                    self.final_recheck_delay()
+                } else {
+                    self.backoff(f.deferred_count - 1)
+                };
             f.last_error = "article still missing".into();
         }
         let _ = self.store.update_failure_after_check(&f);
