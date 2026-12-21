@@ -241,7 +241,7 @@
 			"deferred_check_delay": "Délai Initial de Revérification",
 			"deferred_check_delay_description": "Temps d'attente avant la première revérification différée (ex., 30s, 5m)",
 			"deferred_max_retries": "Maximum de Tentatives Différées",
-			"deferred_max_retries_description": "Nombre maximum de tentatives de revérification différée avant de marquer comme échoué",
+			"deferred_max_retries_description": "Tentatives de revérification différée avant une dernière revérification plus lente (20 minutes plus tard par défaut) puis le marquage comme échoué",
 			"deferred_max_backoff": "Délai Maximum",
 			"deferred_max_backoff_description": "Délai maximum entre les revérifications différées (plafond de recul exponentiel)",
 			"deferred_check_interval": "Intervalle de Sondage du Worker",

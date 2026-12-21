@@ -241,7 +241,7 @@
 			"deferred_check_delay": "Initial Recheck Delay",
 			"deferred_check_delay_description": "How long to wait before the first deferred recheck (e.g., 30s, 5m)",
 			"deferred_max_retries": "Max Deferred Retries",
-			"deferred_max_retries_description": "Maximum number of deferred recheck attempts before marking as failed",
+			"deferred_max_retries_description": "Deferred recheck attempts before one final, slower recheck (20 minutes later by default) and then marking as failed",
 			"deferred_max_backoff": "Max Backoff",
 			"deferred_max_backoff_description": "Maximum delay between deferred rechecks (exponential backoff cap)",
 			"deferred_check_interval": "Worker Poll Interval",

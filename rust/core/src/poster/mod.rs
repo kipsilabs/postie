@@ -126,6 +126,9 @@ pub enum PostError {
     FilesFailed(u64),
     #[error("{}/{} articles deferred for later verification", .0.failed_articles.len(), .0.total_articles)]
     Deferred(DeferredCheckError),
+    /// The server refused the article because it already has its Message-ID.
+    #[error("{0}")]
+    Duplicate(String),
     /// The re-post source file no longer exists (re-posting can never succeed).
     #[error("{0}")]
     SourceMissing(String),
@@ -456,8 +459,13 @@ pub(crate) async fn post_yenc(
         }
     }
     if let Some(e) = last {
+        let msg = format!("error posting article: {e}");
+        // on a re-post this is expected, so the caller decides how loudly to report it
+        if e.is_duplicate() {
+            return Err(PostError::Duplicate(msg));
+        }
         log_post_failure(&art.message_id, &e);
-        return Err(PostError::Other(format!("error posting article: {e}")));
+        return Err(PostError::Other(msg));
     }
     if let Some(s) = stats {
         s.articles_posted.fetch_add(1, Ordering::Relaxed);
@@ -984,6 +992,7 @@ impl Poster {
                     run.aggregate.as_ref(),
                     run.verify.as_ref(),
                     pause,
+                    retries > 0,
                 )
                 .await;
             for a in &completed {
@@ -1096,6 +1105,7 @@ impl Poster {
         aggregate: Option<&Arc<Progress>>,
         verify: Option<&Arc<Progress>>,
         pause: Option<&PauseGate>,
+        resend: bool,
     ) -> (Vec<Article>, Option<PostError>) {
         let reserve = self.0.engine.as_ref().map_or(0, |e| e.per_article_bytes());
         let window = Arc::new(Semaphore::new(READ_AHEAD));
@@ -1178,8 +1188,15 @@ impl Poster {
                         )));
                     }
                 };
-                me.upload_one(&ctx2, art2, &body, verify2.as_ref(), pause2.as_ref())
-                    .await
+                me.upload_one(
+                    &ctx2,
+                    art2,
+                    &body,
+                    verify2.as_ref(),
+                    pause2.as_ref(),
+                    resend,
+                )
+                .await
             });
         }
         while let Some(r) = set.join_next().await {
@@ -1196,6 +1213,7 @@ impl Poster {
         body: &[u8],
         verify: Option<&Arc<Progress>>,
         pause: Option<&PauseGate>,
+        resend: bool,
     ) -> Result<Article, PostError> {
         if ctx.is_cancelled() {
             return Err(PostError::Canceled);
@@ -1219,7 +1237,7 @@ impl Poster {
             p.check_pause().await.map_err(|_| PostError::Canceled)?;
         }
         let meter = self.0.engine.as_ref().map(|e| e.upload_meter());
-        post_yenc(
+        let posted = post_yenc(
             ctx,
             self.0.upload.as_ref(),
             self.0.throttle.as_deref(),
@@ -1228,7 +1246,25 @@ impl Poster {
             &art,
             body,
         )
-        .await?;
+        .await;
+        match posted {
+            // the check that follows a re-post still STATs it, so nothing is taken on trust
+            Err(PostError::Duplicate(_)) if resend => crate::logx::info(
+                "Server already has the re-posted article",
+                &[("messageID", art.message_id.as_str().into())],
+            ),
+            Err(PostError::Duplicate(msg)) => {
+                crate::logx::warn(
+                    "Article post failed",
+                    &[
+                        ("messageID", art.message_id.as_str().into()),
+                        ("error", msg.as_str().into()),
+                    ],
+                );
+                return Err(PostError::Duplicate(msg));
+            }
+            other => other?,
+        }
         if let Some(o) = &self.0.observer {
             o.posted(&art.message_id, art.size as i64, verify);
         }

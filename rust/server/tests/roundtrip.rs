@@ -335,7 +335,8 @@ async fn rechecking_failed_verification_preserves_the_nzb_and_does_not_repost() 
     let web = Web::start_with(&dir, cfg).await;
     add(&web, &write_sources(&dir, &sized(&[("late.bin", 1_000)])));
 
-    let item = wait("verification failure", 30, || async {
+    // the final slow recheck adds a verification cycle, and those run every 15s
+    let item = wait("verification failure", 60, || async {
         web.queue_items()
             .await
             .into_iter()

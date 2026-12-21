@@ -247,7 +247,7 @@
 			"deferred_check_delay": "İlk Kontrol Gecikmesi",
 			"deferred_check_delay_description": "Ertelenmiş doğrulamanın ilk yeniden kontrolünden önceki bekleme süresi",
 			"deferred_max_retries": "Maksimum Yeniden Deneme",
-			"deferred_max_retries_description": "Başarısız olarak işaretlemeden önce maksimum yeniden deneme sayısı",
+			"deferred_max_retries_description": "Son ve daha yavaş bir kontrolden (varsayılan olarak 20 dakika sonra) ve başarısız olarak işaretlemeden önceki yeniden deneme sayısı",
 			"deferred_max_backoff": "Maksimum Geri Çekilme",
 			"deferred_max_backoff_description": "Yeniden denemeler arasındaki maksimum bekleme süresi (üstel geri çekilme)",
 			"deferred_check_interval": "Kontrol Aralığı",

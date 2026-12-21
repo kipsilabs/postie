@@ -1280,6 +1280,53 @@ impl ArticleClient for AlwaysDuplicate {
     }
 }
 
+/// Accepts the first send of an article that STAT never sees, then refuses the resend as known.
+struct InHistory {
+    seen: Mutex<HashSet<String>>,
+}
+
+impl ArticleClient for InHistory {
+    fn post(&self, article: Vec<u8>) -> BoxFut<'_, Result<(), NntpError>> {
+        Box::pin(async move {
+            let id = header(&article, "Message-ID");
+            if self.seen.lock().unwrap().insert(id) {
+                return Ok(());
+            }
+            Err(NntpError::PostRejected {
+                code: 441,
+                text: "435 Already exists in history".into(),
+            })
+        })
+    }
+    fn stat<'a>(&'a self, _id: &'a str) -> BoxFut<'a, Result<bool, NntpError>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn max_connections(&self) -> usize {
+        1
+    }
+}
+
+#[tokio::test]
+async fn a_duplicate_on_a_check_repost_is_deferred_not_fatal() {
+    let t = Tmp::new();
+    let c = Arc::new(InHistory {
+        seen: Mutex::default(),
+    });
+    let mut check = check_on(1, 1000);
+    check.max_repost = 2;
+    let p = Poster::new(
+        posting(),
+        check,
+        c.clone(),
+        c,
+        Arc::new(JobProgress::new("j")),
+        None,
+        None,
+    );
+    let r = post_one(&p, &t).await;
+    assert!(matches!(r, Err(PostError::Deferred(_))), "{r:?}");
+}
+
 fn poster_over(c: Arc<dyn ArticleClient>) -> Poster {
     Poster::new(
         posting(),
