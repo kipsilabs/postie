@@ -6,7 +6,7 @@ publish = false
 description = "Article wire encoding: headers + yEnc part (=ybegin/=ypart/=yend) using simd-yenc"
 
 [dependencies]
-simd-yenc = "0.2"
+simd-yenc = "0.2.1"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
