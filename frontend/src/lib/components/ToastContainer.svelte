@@ -1,4 +1,5 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import { AlertTriangle, CheckCircle, Info, X } from "lucide-svelte";
 import { onMount } from "svelte";
 import { fly, listFlip } from "$lib/motion";
@@ -52,6 +53,7 @@ function dismissToast(id: string) {
 <div class="toast toast-bottom toast-end toast-stack z-[1000]" aria-live="polite" aria-relevant="additions removals">
 	{#each toasts as toast (toast.id)}
 		{@const Icon = getToastIcon(toast.type)}
+		{@const message = toast.type === "error" && toast.message ? displayError(toast.message, $t) : toast.message}
 		<div
 			in:fly={{ x: 24, y: 0, speed: "base", ease: "emphasized" }}
 			out:fly={{ x: 24, y: 0, speed: "fast", ease: "in" }}
@@ -63,8 +65,8 @@ function dismissToast(id: string) {
 			<Icon class="mt-0.5 h-5 w-5 flex-none {getToastColor(toast.type)}" />
 			<div class="min-w-0 flex-1">
 				<div class="font-semibold leading-snug">{toast.title}</div>
-				{#if toast.message}
-					<div class="text-sm text-base-content/70 break-words">{toast.message}</div>
+				{#if message && message !== toast.title}
+					<div class="text-sm text-base-content/70 break-words">{message}</div>
 				{/if}
 			</div>
 			<button

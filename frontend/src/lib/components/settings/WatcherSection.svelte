@@ -231,7 +231,7 @@ function getWatcherDisplayName(w: configType.WatcherConfig, index: number): stri
 					>
 						{#snippet note()}
 							{#if apiClient.environment === 'web'}
-								<div class="settings-row-desc">Enter the container path directly (e.g., /app/watch)</div>
+								<div class="settings-row-desc">{$t('settings.watcher.container_path')}</div>
 							{/if}
 						{/snippet}
 						<div class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
@@ -252,7 +252,7 @@ function getWatcherDisplayName(w: configType.WatcherConfig, index: number): stri
 									id="watch-directory-{index}"
 									class="input input-sm w-64 max-sm:w-full"
 									bind:value={watcher.watch_directory}
-									placeholder="/path/to/watch/directory"
+									placeholder="/app/watch"
 								/>
 							{/if}
 						</div>

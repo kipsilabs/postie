@@ -31,7 +31,7 @@ let pages = $derived(
 	</div>
 
 	<div class="flex items-center gap-1">
-		<button class="btn btn-sm btn-ghost" disabled={!hasPrev} onclick={() => onPage(currentPage - 1)}>
+		<button class="btn btn-sm btn-ghost" aria-label={$t("dashboard.queue.previous")} disabled={!hasPrev} onclick={() => onPage(currentPage - 1)}>
 			<ChevronLeft class="w-4 h-4" />
 			<span class="hidden sm:inline">{$t("dashboard.queue.previous")}</span>
 		</button>
@@ -53,7 +53,7 @@ let pages = $derived(
 			</button>
 		{/if}
 
-		<button class="btn btn-sm btn-ghost" disabled={!hasNext} onclick={() => onPage(currentPage + 1)}>
+		<button class="btn btn-sm btn-ghost" aria-label={$t("dashboard.queue.next")} disabled={!hasNext} onclick={() => onPage(currentPage + 1)}>
 			<span class="hidden sm:inline">{$t("dashboard.queue.next")}</span>
 			<ChevronRight class="w-4 h-4" />
 		</button>

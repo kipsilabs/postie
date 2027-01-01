@@ -1,4 +1,5 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import { onDestroy, onMount } from 'svelte';
 import { t } from '$lib/i18n';
 import { toastStore } from '$lib/stores/toast';
@@ -42,10 +43,7 @@ function handlePendingEvent(data: unknown) {
 function handleAppliedEvent(data: unknown) {
 	if (typeof data === 'object' && data !== null) {
 		pendingStatus = { ...data as Record<string, unknown> };
-		toastStore.success(
-			$t('settings.pending_config.applied_title'),
-			$t('settings.pending_config.applied_message')
-		);
+		toastStore.success($t('settings.pending_config.applied_title'));
 	}
 }
 
@@ -59,10 +57,7 @@ async function applyNow() {
 		// Immediately update the pending status after successful apply
 		await checkPendingStatus();
 		
-		toastStore.success(
-			$t('settings.pending_config.apply_success'),
-			$t('settings.pending_config.apply_success_message')
-		);
+		toastStore.success($t('settings.pending_config.apply_success'));
 	} catch (error) {
 		console.error('Failed to apply pending config:', error);
 		toastStore.error(
@@ -102,7 +97,6 @@ async function discardChanges() {
 // Derived state
 let hasPending = $derived(Boolean(pendingStatus.hasPendingConfig));
 let canApplyNow = $derived(Boolean(pendingStatus.canApplyNow));
-let message = $derived(pendingStatus.message as string);
 let hasError = $derived(Boolean(pendingStatus.error));
 let errorMessage = $derived(pendingStatus.error as string);
 </script>
@@ -135,9 +129,10 @@ let errorMessage = $derived(pendingStatus.error as string);
 				</div>
 				<p class="settings-row-desc">
 					{#if hasError}
-						{errorMessage}
+						{displayError(errorMessage, $t)}
 					{:else}
-						<strong>You are viewing and editing unsaved changes.</strong> {message}
+						<strong>{$t('settings.pending_config.editing')}</strong>
+						{#if !canApplyNow}{$t('settings.pending_config.waiting')}{/if}
 					{/if}
 				</p>
 			</div>
@@ -145,11 +140,11 @@ let errorMessage = $derived(pendingStatus.error as string);
 			<div class="flex shrink-0 gap-2 max-sm:flex-col">
 				{#if canApplyNow && !hasError}
 					<button class="btn btn-sm btn-primary" onclick={applyNow} disabled={loading}>
-						{loading ? $t('common.applying') : $t('settings.pending_config.apply_now')}
+						{loading ? $t('common.common.applying') : $t('settings.pending_config.apply_now')}
 					</button>
 				{/if}
 				<button class="btn btn-sm btn-ghost" onclick={discardChanges} disabled={loading}>
-					{loading ? $t('common.discarding') : $t('settings.pending_config.discard')}
+					{loading ? $t('common.common.discarding') : $t('settings.pending_config.discard')}
 				</button>
 			</div>
 		</div>

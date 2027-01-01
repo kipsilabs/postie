@@ -1,18 +1,18 @@
 /**
  * Format file size in bytes to human readable format
  */
-export function formatFileSize(bytes: number): string {
+export function formatFileSize(bytes: number, locale?: string | null): string {
 	const sizes = ["B", "KB", "MB", "GB", "TB"];
 	if (bytes === 0) return "0 B";
 	const i = Math.floor(Math.log(bytes) / Math.log(1024));
-	return `${Math.round((bytes / 1024 ** i) * 100) / 100} ${sizes[i]}`;
+	return `${(bytes / 1024 ** i).toLocaleString(locale ?? undefined, { maximumFractionDigits: 2 })} ${sizes[i]}`;
 }
 
 /**
  * Format date string to localized format
  */
-export function formatDate(dateString: string): string {
-	return new Date(dateString).toLocaleString();
+export function formatDate(dateString: string, locale?: string | null): string {
+	return new Date(dateString).toLocaleString(locale ?? undefined);
 }
 
 export function formatElapsed(elapsed: string): string {
@@ -53,21 +53,22 @@ export function formatTime(ms: number): string {
 /**
  * Format upload/download speed in bytes per second to human readable format
  */
-export function formatSpeed(bytesPerSecond: number): string {
+export function formatSpeed(bytesPerSecond: number, locale?: string | null): string {
 	if (bytesPerSecond <= 0) return "0 MiB/s";
 
+	const digits = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
 	const mbPerSecond = bytesPerSecond / (1024 * 1024);
 
 	if (mbPerSecond >= 1024) {
-		return `${(mbPerSecond / 1024).toFixed(1)} GiB/s`;
+		return `${(mbPerSecond / 1024).toLocaleString(locale ?? undefined, digits)} GiB/s`;
 	}
 
 	if (mbPerSecond >= 1) {
-		return `${mbPerSecond.toFixed(1)} MiB/s`;
+		return `${mbPerSecond.toLocaleString(locale ?? undefined, digits)} MiB/s`;
 	}
 
 	const kbPerSecond = bytesPerSecond / 1024;
-	return `${kbPerSecond.toFixed(1)} KiB/s`;
+	return `${kbPerSecond.toLocaleString(locale ?? undefined, digits)} KiB/s`;
 }
 
 /**

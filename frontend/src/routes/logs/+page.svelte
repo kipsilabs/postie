@@ -1,6 +1,7 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import apiClient from "$lib/api/client";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { fade } from "$lib/motion";
 import { frontendLogs, type LogEntry } from "$lib/stores/logs";
 import { toastStore } from "$lib/stores/toast";
@@ -115,7 +116,7 @@ async function loadInitialLogs() {
 			{
 				timestamp: new Date(),
 				level: "error",
-				message: `Failed to load backend logs: ${error instanceof Error ? error.message : String(error)}`,
+				message: $t("logs.load_error", { values: { error: displayError(String(error), $t) } }),
 			},
 		];
 		hasMoreLogs = false;
@@ -229,7 +230,7 @@ function parseLogLines(rawLogs: string): LogEntry[] {
 				return {
 					timestamp: new Date(),
 					level: "error",
-					message: `Failed to parse log line: "${line}"`,
+					message: $t("logs.parse_error", { values: { line } }),
 				};
 			}
 		});
@@ -272,7 +273,7 @@ onDestroy(() => {
 
 function formatAttributeValue(value: unknown): string {
 	if (typeof value === "number") {
-		return value.toLocaleString();
+		return value.toLocaleString($locale ?? undefined);
 	}
 	if (typeof value === "boolean") {
 		return value ? "true" : "false";
@@ -299,7 +300,7 @@ function levelDotClass(level: LogEntry["level"]): string {
 }
 
 function formatTime(date: Date): string {
-	return date.toLocaleTimeString(undefined, { hour12: false });
+	return date.toLocaleTimeString($locale ?? undefined, { hour12: false });
 }
 
 function handleScroll() {
@@ -349,7 +350,7 @@ async function handleDownload() {
 	downloading = true;
 	try {
 		await apiClient.downloadLogFile();
-		toastStore.success($t("logs.download_success"), $t("logs.download_success_description"));
+		toastStore.success($t("logs.download_success"));
 	} catch (error) {
 		console.error("Failed to download log file:", error);
 		toastStore.error($t("logs.download_error"), String(error));
@@ -466,7 +467,7 @@ let filtered = $derived(query.trim() !== "" || levelFilter !== "all");
 				<button
 					type="button"
 					class="shrink-0 opacity-60 hover:opacity-100"
-					aria-label={$t("common.actions.close")}
+					aria-label={$t("common.common.clear")}
 					onclick={() => (query = "")}
 				>
 					<X class="h-3.5 w-3.5" />
@@ -484,7 +485,7 @@ let filtered = $derived(query.trim() !== "" || levelFilter !== "all");
 		</select>
 		<span class="ml-auto text-xs tabular-nums text-base-content/60" aria-live="off">
 			{#if filtered}
-				<button type="button" class="link link-hover" onclick={clearFilters}>
+				<button type="button" class="link link-hover" title={$t("logs.clear_filters")} onclick={clearFilters}>
 					{$t("logs.count_filtered", { values: { shown: visibleLogs.length, total: combinedLogs.length } })}
 				</button>
 			{:else}
@@ -530,9 +531,9 @@ let filtered = $derived(query.trim() !== "" || levelFilter !== "all");
 					<span class="log-time">{formatTime(log.timestamp)}</span>
 					<span
 						class="log-dot {levelDotClass(log.level)}"
-						title={log.level.toUpperCase()}
+						title={$t(`logs.levels.${log.level}`, { default: log.level })}
 						role="img"
-						aria-label={log.level}
+						aria-label={$t(`logs.levels.${log.level}`, { default: log.level })}
 					></span>
 					<span class="log-msg" class:text-error={log.level === "error"}>
 						{log.message}

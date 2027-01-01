@@ -12,17 +12,18 @@
 			"folder_added": "Folder Added",
 			"folder_added_description": "Folder has been added to the upload queue",
 			"folders_added": "Folders Added",
-			"folders_added_description": "{{count}} folders have been added to the upload queue",
+			"folders_added_description": "{count} folders have been added to the upload queue",
 			"import_files": "Import Files",
 			"import_files_tooltip": "Browse and import files from the remote server",
-			"clear_completed": "Clear Completed"
+			"clear_completed": "Clear queue",
+			"files_added": "{count, plural, =1 {# file added to the queue.} other {# files added to the queue.}}"
 		},
 		"queue": {
 			"reused_nzb": "Reused NZB",
 			"title": "Upload Queue",
 			"search_placeholder": "Search filename…",
 			"search_within_page": "current page only",
-			"items": "items",
+			"items": "{count, plural, =1 {item} other {items}}",
 			"total_size": "Total Size",
 			"nzb": "NZB",
 			"progress": "Progress",
@@ -81,7 +82,9 @@
 				"progress": "{verified} of {total} verified"
 			},
 			"duration": "Duration",
-			"processing_time": "Processing time"
+			"processing_time": "Processing time",
+			"no_matches": "No matching items",
+			"no_matches_hint": "Change the status filter or search term."
 		},
 		"progress": {
 			"verified": "Verified",
@@ -122,7 +125,16 @@
 			"remaining": "Remaining",
 			"speed": "Speed",
 			"current": "Current",
-			"total": "Total"
+			"total": "Total",
+			"uploading_files": "Uploading {count, plural, =1 {# file} other {# files}}",
+			"descriptions": {
+				"verifying_files": "Verifying {count, plural, =1 {# file} other {# files}}",
+				"verifying": "{name} (verifying)",
+				"resume_check": "{name} (resume check)",
+				"check": "{name} (check)",
+				"retry": "{name} (retry)",
+				"prefetched": "{name} (prefetched)"
+			}
 		},
 		"stats": {
 			"title": "Statistics",
@@ -202,7 +214,7 @@
 			"uploaded": "Uploaded",
 			"upload_speed": "Upload Speed",
 			"avg_upload_speed": "Average while uploading",
-			"free_slots": "free",
+			"free_slots": "{count, plural, =1 {free slot} other {free slots}}",
 			"status": {
 				"connected": "Connected",
 				"idle": "Idle",

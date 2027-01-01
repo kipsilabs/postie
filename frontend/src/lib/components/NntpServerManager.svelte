@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayError } from "$lib/error-display";
   import apiClient from "$lib/api/client";
   import { t } from "$lib/i18n";
   import { toastStore } from "$lib/stores/toast";
@@ -243,7 +244,7 @@
     if (!host || !port) {
       validationStates = {
         ...validationStates,
-        [index]: { status: "incomplete", error: "Host and port are required" },
+        [index]: { status: "incomplete", error: $t("settings.server.validation_warning") },
       };
       checkValidationState();
       return;
@@ -288,7 +289,7 @@
         ...validationStates,
         [index]: {
           status: "invalid",
-          error: `Validation failed: ${errorMessage}`,
+          error: errorMessage,
         },
       };
       toastStore.error($t("settings.server.invalid"), String(errorMessage));
@@ -338,10 +339,10 @@
     <div class="settings-group" transition:collapse>
       <div class="settings-row">
         <div>
-          <div class="settings-row-title">Providers Status</div>
+          <div class="settings-row-title">{$t("dashboard.provider.title")}</div>
           <div class="settings-row-desc">
             <span class="tabular-nums">{enabledServersCount} / {totalServersCount}</span>
-            {$t("settings.server.status.providers_active")}
+            {$t("settings.server.status.providers_active", { values: { count: totalServersCount } })}
           </div>
         </div>
         <div class="flex gap-2">
@@ -479,7 +480,7 @@
 
         {#if validationState.error}
           <div transition:collapse class="border-t border-(--ui-hairline)" role="alert">
-            <p class="px-4 py-2.5 text-sm text-error">{validationState.error}</p>
+            <p class="px-4 py-2.5 text-sm text-error">{displayError(validationState.error, $t)}</p>
           </div>
         {/if}
 
@@ -546,7 +547,7 @@
                 id="host-{index}"
                 class="input input-sm w-64 max-sm:w-full"
                 bind:value={localServers[index].host}
-                placeholder="news.example.com"
+                placeholder={$t("settings.server.host_placeholder")}
                 required
                 oninput={() => onServerFieldChange(index)}
               />
@@ -685,7 +686,7 @@
                 type="text"
                 class="input input-sm w-64 max-sm:w-full"
                 bind:value={localServers[index].proxy_url}
-                placeholder="socks5://user:pass@proxy.example.com:1080"
+                placeholder={$t("settings.server.proxy.url_placeholder")}
                 oninput={() => onServerFieldChange(index)}
               />
             </FieldRow>
@@ -741,6 +742,13 @@
   @media (max-width: 40rem) {
     .server-summary {
       flex-wrap: wrap;
+    }
+    .server-toggle {
+      flex-basis: 7rem;
+    }
+    .server-summary > div {
+      flex-wrap: wrap;
+      max-width: 100%;
     }
   }
 </style>

@@ -1,0 +1,93 @@
+{
+	"setup": {
+		"step_of": "Etapa {current} de {total}",
+		"title": "Boas-vindas ao Postie",
+		"description": "Configure as conexões NNTP e a pasta de saída.",
+		"wizard_title": "Configuração inicial",
+		"wizard_subtitle": "Postie",
+		"steps": {
+			"welcome": "Boas-vindas",
+			"servers": "Servidores NNTP",
+			"directories": "Pasta de saída"
+		},
+		"welcome": {
+			"title": "Boas-vindas ao Postie!",
+			"subtitle": "Em poucos passos, você poderá enviar arquivos pela Usenet.",
+			"preferences_title": "Preferências",
+			"language_title": "Idioma",
+			"language_description": "Escolha o idioma da interface.",
+			"theme_title": "Tema",
+			"theme_description": "Use o tema do sistema, claro ou escuro.",
+			"features": {
+				"upload": {
+					"title": "Envios simples",
+					"description": "Arraste ou selecione arquivos para enviar aos servidores NNTP."
+				},
+				"reliable": {
+					"title": "Segurança e confiabilidade",
+					"description": "Verificação integrada, suporte a PAR2 e recuperação em caso de falha."
+				},
+				"fast": {
+					"title": "Alto desempenho",
+					"description": "Envios em paralelo com reutilização de conexões."
+				}
+			},
+			"gettingStarted": {
+				"title": "Primeiros passos",
+				"step1": "Configure as conexões com os servidores NNTP",
+				"step2": "Escolha onde salvar os arquivos",
+				"step3": "Comece a enviar arquivos"
+			}
+		},
+		"directories": {
+			"title": "Onde salvar os arquivos?",
+			"description": "Escolha uma pasta para os arquivos processados e os NZBs gerados.",
+			"outputDirectory": "Pasta de saída",
+			"outputDescription": "O Postie usa a mesma pasta nos envios manuais e automáticos.",
+			"outputPath": "Caminho da pasta",
+			"watchDirectory": "Pasta monitorada",
+			"watchDescription": "Escolha uma pasta para o envio automático de novos arquivos.",
+			"watchPath": "Caminho da pasta monitorada",
+			"browse": "Procurar",
+			"optional": "Opcional",
+			"requiredFields": "Campo obrigatório"
+		},
+		"summary": {
+			"title": "Revisar configurações",
+			"description": "Confira as configurações antes de concluir.",
+			"servers": "Servidores NNTP",
+			"directories": "Pastas",
+			"outputDirectory": "Pasta de saída",
+			"watchDirectory": "Pasta monitorada",
+			"connections": "conexões",
+			"notConfigured": "Não configurada",
+			"readyMessage": "Clique em “Concluir” para salvar e começar a usar o Postie."
+		},
+		"buttons": {
+			"previous": "Voltar",
+			"next": "Avançar",
+			"finish": "Concluir"
+		},
+		"messages": {
+			"setupRequired": "Conclua a configuração inicial para usar o Postie."
+		},
+		"success_title": "Configuração concluída",
+		"success_message": "Você já pode enviar arquivos.",
+		"errors": {
+			"server_validation_title": "Falha na conexão com o servidor",
+			"server_validation_message": "Confira o endereço, a porta e os dados de acesso de cada servidor NNTP. Verifique também a conexão de rede.",
+			"filesystem_title": "Erro de permissão",
+			"filesystem_message": "Verifique se o Postie pode gravar na pasta de configuração.",
+			"config_save_title": "Falha ao salvar as configurações",
+			"config_save_message": "Confira o espaço em disco e a permissão de gravação. Depois, tente novamente.",
+			"invalid_input_title": "Configuração inválida",
+			"invalid_input_message": "Confira os dados dos servidores e o caminho da pasta de saída.",
+			"network_title": "Erro de rede",
+			"network_message": "Confira a conexão com a internet e tente novamente.",
+			"timeout_title": "Tempo de espera esgotado",
+			"timeout_message": "A configuração demorou mais que o esperado. Tente novamente.",
+			"generic_title": "Falha na configuração",
+			"generic_message": "Ocorreu um erro inesperado. Tente novamente."
+		}
+	}
+}

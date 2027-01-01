@@ -22,13 +22,13 @@ let minSizeToStart = $state(config.queue?.min_size_to_start || 0);
 let showClearModal = $state(false);
 let clearing = $state(false);
 
-const minSizePresets = [
+const minSizePresets = $derived([
 	{ label: $t("settings.queue.min_size_disabled"), value: 0 },
 	{ label: "50 GB", value: 50 * 1000 * 1000 * 1000 },
 	{ label: "100 GB", value: 100 * 1000 * 1000 * 1000 },
 	{ label: "200 GB", value: 200 * 1000 * 1000 * 1000 },
 	{ label: "500 GB", value: 500 * 1000 * 1000 * 1000 },
-];
+]);
 
 // Sync local state back to config
 $effect(() => {
@@ -104,7 +104,7 @@ async function clearQueue() {
 				{$t('dashboard.header.clear_completed')}
 			</h3>
 			<p class="text-sm text-base-content/70">
-				Are you sure you want to clear all completed items from the queue? This action cannot be undone.
+				{$t('settings.queue.confirm_clear')}
 			</p>
 			<div class="modal-action">
 				<button

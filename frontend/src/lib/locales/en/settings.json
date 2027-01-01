@@ -51,7 +51,9 @@
 			"apply_error": "Failed to Apply Configuration",
 			"discard_success": "Changes Discarded",
 			"discard_message": "Pending configuration changes have been discarded.",
-			"discard_error": "Failed to Discard Changes"
+			"discard_error": "Failed to Discard Changes",
+			"editing": "You are editing pending changes.",
+			"waiting": "Changes will be applied when uploads finish."
 		},
 		"config_status": {
 			"editing_pending": "Editing Pending",
@@ -179,7 +181,10 @@
 			"remove_directory": "Remove",
 			"watcher_name": "Watcher Name",
 			"watcher_name_description": "A label to identify this watch directory",
-			"watcher_number": "Watcher #{n}"
+			"watcher_number": "Watcher #{n}",
+			"start_time": "Start time",
+			"end_time": "End time",
+			"container_path": "Enter the container path directly (e.g., /app/watch)"
 		},
 		"par2": {
 			"title": "PAR2 Recovery Files",
@@ -316,7 +321,8 @@
 					"remove": "Remove",
 					"header_name_placeholder": "Header-Name",
 					"header_value_placeholder": "Header Value"
-				}
+				},
+				"from_placeholder": "Poster <poster@example.com>"
 			},
 			"newsgroups": {
 				"title": "Newsgroups",
@@ -329,7 +335,8 @@
 			"save_button": "Save Posting Settings",
 			"saving": "Saving...",
 			"saved_success": "Posting settings saved",
-			"saved_success_description": "Your posting configuration has been saved successfully!"
+			"saved_success_description": "Your posting configuration has been saved successfully!",
+			"unlimited": "Unlimited"
 		},
 		"post_upload_script": {
 			"title": "Post Upload Script",
@@ -348,7 +355,12 @@
 				"copy_file": "Import API",
 				"copy_file_example": "curl -X POST \"http://server/import/file?apikey=key&target_path={source_dir}\" -d '{\"file_path\": \"{nzb_path}\"}'",
 				"custom_script": "Custom script",
-				"custom_script_example": "/usr/local/bin/process-nzb.sh \"{nzb_path}\" \"{source_dir}\""
+				"custom_script_example": "/usr/local/bin/process-nzb.sh \"{nzb_path}\" \"{source_dir}\"",
+				"placeholder": "Placeholder",
+				"resolves_to": "Resolves to",
+				"nzb": "/output/Movies/My Movie.nzb",
+				"source": "/watch/Movies/My Movie/My Movie.mkv",
+				"directory": "/watch/Movies/My Movie"
 			},
 			"save_button": "Save Settings",
 			"saving": "Saving...",
@@ -366,7 +378,8 @@
 			"min_size_disabled": "Disabled",
 			"info": "<strong>Upload Queue:</strong> Manages file uploads with concurrent processing and retry logic.",
 			"saved_success": "Queue settings saved",
-			"saved_success_description": "Your queue configuration has been saved successfully!"
+			"saved_success_description": "Your queue configuration has been saved successfully!",
+			"confirm_clear": "Remove pending, completed and failed items from the queue and delete their associated NZBs? This cannot be undone."
 		},
 		"api": {
 			"title": "External HTTP API",
@@ -445,7 +458,7 @@
 			"saved_success": "Server settings saved",
 			"saved_success_description": "Your server configuration has been saved successfully!",
 			"status": {
-				"providers_active": "providers active"
+				"providers_active": "{count, plural, =1 {provider active} other {providers active}}"
 			},
 			"bulk_operations": {
 				"enable_all": "Enable All",
@@ -455,7 +468,8 @@
 			"validation": {
 				"cannot_disable_last": "Cannot disable the last active provider. At least one provider must remain enabled.",
 				"cannot_set_all_verify": "Cannot set all providers to verify-only. At least one upload server must remain.",
-				"upload_host_conflict": ""
+				"upload_host_conflict": "",
+				"failed": "Validation failed: {error}"
 			},
 			"role": "Server Role",
 			"role_upload": "Upload",
@@ -485,8 +499,10 @@
 				"url_label": "Proxy URL",
 				"url_description": "Format: socks5://username:password@hostname:port (credentials optional)",
 				"invalid_url": "Invalid proxy URL format",
-				"info_message": "SOCKS5 proxy configuration is applied per server. Include credentials in the URL if required."
-			}
+				"info_message": "SOCKS5 proxy configuration is applied per server. Include credentials in the URL if required.",
+				"url_placeholder": "socks5://user:pass@proxy.example.com:1080"
+			},
+			"description": "Configure your NNTP server connections."
 		},
 		"fields": {
 			"enabled": "Enabled",

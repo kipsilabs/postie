@@ -13,7 +13,7 @@ import { ArrowLeft, TriangleAlert } from "lucide-svelte";
 
   <div class="space-y-1">
     <h1 class="text-lg font-semibold">
-      {page.error?.message || $t("errorPage.title")}
+      {page.status === 404 ? $t("errorPage.not_found") : page.error?.message || $t("errorPage.title")}
     </h1>
     <p class="text-sm tabular-nums text-base-content/60">{page.status}</p>
     <p class="mx-auto max-w-sm pt-1 text-sm text-base-content/65">

@@ -9,7 +9,7 @@ import {
   type ProcessingPauseEvent,
   type RunningJobsEvent,
 } from "$lib/api/events";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { isUploading, runningJobs } from "$lib/stores/app";
 import { toastStore } from "$lib/stores/toast";
 import {
@@ -141,6 +141,30 @@ function getProgressIcon(type: string) {
   }
 }
 
+// The server sends display strings for aggregate jobs and file names with stage suffixes.
+// Only interpret known labels for the matching stage. Leave other file names alone.
+function progressLabel(type: string, description: string, fileName: string): string {
+  if (!description || description === fileName) return description || fileName || type;
+
+  const batch = type === "uploading" ? /^Uploading (\d+) files$/.exec(description)
+    : type === "checking" ? /^Verifying (\d+) files$/.exec(description) : null;
+  if (batch) {
+    const key = type === "uploading" ? "dashboard.progress.uploading_files" : "dashboard.progress.descriptions.verifying_files";
+    return $t(key, { values: { count: Number(batch[1]) } });
+  }
+
+  const suffixes = type === "checking" ? ["verifying", "resume check", "check"]
+    : type === "par2_generation" ? ["prefetched"] : type === "uploading" ? ["retry"] : [];
+  for (const suffix of suffixes) {
+    const ending = ` (${suffix})`;
+    if (description.endsWith(ending)) {
+      const name = description.slice(0, -ending.length);
+      return $t(`dashboard.progress.descriptions.${suffix.replace(" ", "_")}`, { values: { name } });
+    }
+  }
+  return description;
+}
+
 // Returns the status dot color, text color, and label for a progress task
 function getTaskStatus(progressState: any): { dotClass: string; label: string; active: boolean } {
   if (progressState?.IsPaused) {
@@ -172,10 +196,7 @@ async function cancelJob(jobID: string) {
     // Immediately remove the job from running jobs store as a safety measure
     runningJobs.update((jobs) => jobs.filter((job) => job.id !== jobID));
 
-    toastStore.success(
-      $t("common.messages.job_cancelled"),
-      $t("common.messages.upload_cancelled_description"),
-    );
+    toastStore.success($t("common.messages.job_cancelled"));
   } catch (error) {
     console.error("Failed to cancel job:", error);
     toastStore.error($t("common.messages.failed_to_cancel"), String(error));
@@ -185,10 +206,7 @@ async function cancelJob(jobID: string) {
 async function cancelDirectUpload() {
   try {
     await apiClient.cancelUpload();
-    toastStore.success(
-      $t("common.messages.upload_cancelled"),
-      $t("common.messages.upload_cancelled_description"),
-    );
+    toastStore.success($t("common.messages.upload_cancelled"));
   } catch (error) {
     console.error("Failed to cancel upload:", error);
     toastStore.error(
@@ -231,7 +249,7 @@ function cancelUpload(jobID: string) {
             <div class="min-w-0">
               <div class="settings-row-title truncate" title={job.path}>{job.fileName}</div>
               <div class="settings-row-desc tabular-nums truncate">
-                {$t('dashboard.progress.file_size')}: {formatFileSize(job.size)}
+                {$t('dashboard.progress.file_size')}: {formatFileSize(job.size, $locale)}
                 <span aria-hidden="true">·</span>
                 {$t('dashboard.progress.path')}: <span title={job.path}>{job.path.split('/').pop()}</span>
               </div>
@@ -241,6 +259,7 @@ function cancelUpload(jobID: string) {
               onclick={() => cancelUpload(job.id)}
               class="btn btn-ghost btn-sm text-error shrink-0"
               title={$t("dashboard.progress.cancel_upload")}
+              aria-label={$t("dashboard.progress.cancel_upload")}
             >
               <X class="w-4 h-4" />
               <span class="hidden sm:inline">{$t("dashboard.progress.cancel_upload")}</span>
@@ -251,12 +270,13 @@ function cancelUpload(jobID: string) {
           {#each job.progress as progressState}
             {@const IconComponent = getProgressIcon(progressState?.Type)}
             {@const status = getTaskStatus(progressState)}
+            {@const label = progressLabel(progressState.Type, progressState.Description, job.fileName)}
             {@const pct = ratio(progressState)}
             <div class="settings-row !block" in:fade>
               <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2 min-w-0">
                   <IconComponent class="w-4 h-4 shrink-0 text-base-content/60" />
-                  <span class="text-sm font-medium truncate">{progressState?.Description || progressState?.Type}</span>
+                  <span class="text-sm font-medium truncate">{label}</span>
                   <span class="inline-flex items-center gap-1.5 text-xs text-base-content/60 shrink-0">
                     <span class="size-1.5 rounded-full {status.dotClass} {status.active ? 'animate-pulse-soft' : ''}"></span>
                     {status.label}
@@ -274,7 +294,7 @@ function cancelUpload(jobID: string) {
                 aria-valuenow={Math.round(pct * 100)}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label={progressState?.Description || progressState?.Type}
+                aria-label={label}
               >
                 <div
                   class="progress-fill"
@@ -287,10 +307,10 @@ function cancelUpload(jobID: string) {
                 <span>{$t('dashboard.progress.elapsed')} {formatTime((progressState?.SecondsSince || 0) * 1000)}</span>
                 <span>{$t('dashboard.progress.remaining')} {formatTime((progressState?.SecondsLeft || 0) * 1000)}</span>
                 {#if !progressState?.IsPaused && (progressState.Type === "uploading" || progressState.Type === "checking") && progressState?.KBsPerSecond}
-                  <span>{$t('dashboard.progress.speed')} {formatSpeed((progressState.KBsPerSecond || 0) * 1024)}</span>
+                  <span>{$t('dashboard.progress.speed')} {formatSpeed((progressState.KBsPerSecond || 0) * 1024, $locale)}</span>
                 {/if}
                 {#if progressState.Type !== "par2_generation"}
-                  <span>{formatFileSize(progressState.CurrentBytes)} / {formatFileSize(progressState.Max)}</span>
+                  <span>{formatFileSize(progressState.CurrentBytes, $locale)} / {formatFileSize(progressState.Max, $locale)}</span>
                 {/if}
               </div>
             </div>
@@ -305,7 +325,7 @@ function cancelUpload(jobID: string) {
             <div class="min-w-0">
               <div class="settings-row-title truncate" title={h.path}>{h.fileName}</div>
               <div class="settings-row-desc tabular-nums truncate">
-                {$t('dashboard.progress.file_size')}: {formatFileSize(h.size)}
+                {$t('dashboard.progress.file_size')}: {formatFileSize(h.size, $locale)}
                 <span aria-hidden="true">·</span>
                 {$t('dashboard.progress.path')}: <span title={h.path}>{h.path.split('/').pop()}</span>
               </div>

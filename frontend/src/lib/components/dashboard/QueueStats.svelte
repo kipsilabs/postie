@@ -163,8 +163,6 @@ async function loadQueueStats() {
     min-height: 1rem;
     font-size: 0.6875rem;
     color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 </style>

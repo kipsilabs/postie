@@ -1,5 +1,5 @@
 <script lang="ts">
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { toastStore } from "$lib/stores/toast";
 import apiClient from "$lib/api/client";
 import { fade, scale } from "$lib/motion";
@@ -54,7 +54,7 @@ async function loadDirectory(path: string = "/"): Promise<FileManagerItem[]> {
     return items;
   } catch (error) {
     console.error("Failed to load directory:", error);
-    toastStore.error($t("common.messages.error"), String(error));
+    toastStore.error($t("common.common.error"), String(error));
     return [];
   }
 }
@@ -109,7 +109,7 @@ function handlePathInputKeydown(event: KeyboardEvent) {
 
 async function importSelectedFiles() {
   if (selectedFiles.size === 0) {
-    toastStore.error($t("common.messages.error"), $t("dashboard.file_explorer.no_files_selected"));
+    toastStore.error($t("common.common.error"), $t("dashboard.file_explorer.no_files_selected"));
     return;
   }
 
@@ -118,10 +118,7 @@ async function importSelectedFiles() {
     const filePaths = Array.from(selectedFiles);
     await apiClient.importFiles(filePaths);
 
-    toastStore.success(
-      $t("dashboard.file_explorer.import_success"),
-      $t("dashboard.file_explorer.import_success_description", { values: { count: filePaths.length } })
-    );
+    toastStore.success($t("dashboard.file_explorer.import_success_description", { values: { count: filePaths.length } }));
     
     // Clear selection and close modal
     selectedFiles.clear();
@@ -129,7 +126,7 @@ async function importSelectedFiles() {
     onClose();
   } catch (error) {
     console.error("Failed to import files:", error);
-    toastStore.error($t("common.messages.error"), String(error));
+    toastStore.error($t("common.common.error"), String(error));
   } finally {
     importing = false;
   }
@@ -362,18 +359,19 @@ onMount(() => {
                     <div class="text-xs text-base-content/60 flex items-center gap-2 tabular-nums">
                       <span>
                         {item.type === "file"
-                          ? $t('dashboard.file_explorer.file_size_kb', { values: { size: (item.size / 1024).toFixed(1) } })
+                          ? $t('dashboard.file_explorer.file_size_kb', { values: { size: (item.size / 1024).toLocaleString($locale ?? undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) } })
                           : $t('dashboard.file_explorer.folder_type')
                         }
                       </span>
                       <span>•</span>
-                      <span>{item.date.toLocaleDateString()}</span>
+                      <span>{item.date.toLocaleDateString($locale ?? undefined)}</span>
                     </div>
                   </button>
 
                   <input
                     type="checkbox"
                     class="checkbox checkbox-sm checkbox-primary shrink-0"
+                    aria-label={item.id.split('/').pop()}
                     checked={isSelected}
                     onchange={() => toggleSelected(item.id)}
                   />
@@ -385,7 +383,7 @@ onMount(() => {
       </div>
 
       <!-- Footer -->
-      <div class="flex items-center justify-between gap-3 px-4 py-3 border-t border-[var(--ui-hairline)]">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[var(--ui-hairline)]">
         <div class="text-xs text-base-content/60 tabular-nums">
           {#if hasSelectedFiles}
             {$t('dashboard.file_explorer.items_selected', { values: { count: selectedFileCount } })}
@@ -394,7 +392,7 @@ onMount(() => {
           {/if}
         </div>
 
-        <div class="flex gap-2">
+        <div class="ml-auto flex flex-wrap gap-2">
           <button class="btn btn-ghost btn-sm" onclick={onClose}>
             {$t('dashboard.file_explorer.cancel_button')}
           </button>

@@ -181,7 +181,7 @@
 							draft = blankInstance();
 						}}
 					>
-						Cancel
+						{$t('common.actions.cancel')}
 					</button>
 					<button
 						class="btn btn-ghost btn-sm"

@@ -91,22 +91,22 @@ $effect(() => {
 			<table class="table table-xs text-xs font-mono w-full">
 				<thead>
 					<tr>
-						<th class="text-base-content/60">Placeholder</th>
-						<th class="text-base-content/60">Resolves to</th>
+						<th class="text-base-content/60">{$t('settings.post_upload_script.examples.placeholder')}</th>
+						<th class="text-base-content/60">{$t('settings.post_upload_script.examples.resolves_to')}</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr>
 						<td class="font-semibold">{"{nzb_path}"}</td>
-						<td class="text-base-content/70">/output/Movies/My Movie.nzb</td>
+						<td class="text-base-content/70">{$t('settings.post_upload_script.examples.nzb')}</td>
 					</tr>
 					<tr>
 						<td class="font-semibold">{"{source_path}"}</td>
-						<td class="text-base-content/70">/watch/Movies/My Movie/My Movie.mkv</td>
+						<td class="text-base-content/70">{$t('settings.post_upload_script.examples.source')}</td>
 					</tr>
 					<tr>
 						<td class="font-semibold">{"{source_dir}"}</td>
-						<td class="text-base-content/70">/watch/Movies/My Movie</td>
+						<td class="text-base-content/70">{$t('settings.post_upload_script.examples.directory')}</td>
 					</tr>
 				</tbody>
 			</table>

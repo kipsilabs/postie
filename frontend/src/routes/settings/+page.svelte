@@ -1,4 +1,5 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import { goto } from "$app/navigation";
 import apiClient from "$lib/api/client";
 import ApiSection from "$lib/components/settings/ApiSection.svelte";
@@ -168,7 +169,7 @@ async function handleSaveConfig() {
 		if (!localConfig) {
 			toastStore.error(
 				$t("common.messages.configuration_error"),
-				$t("common.messages.no_configuration_loaded"),
+				$t("settings.no_configuration_available"),
 			);
 			return;
 		}
@@ -278,10 +279,7 @@ async function handleSaveConfig() {
 		const status = await apiClient.getAppStatus();
 		appStatus.set(status);
 
-		toastStore.success(
-			$t("common.messages.configuration_saved"),
-			$t("common.messages.configuration_saved_description"),
-		);
+		toastStore.success($t("common.messages.configuration_saved"));
 
 		// Redirect to dashboard if configuration was needed
 		if (needsConfiguration) {
@@ -327,7 +325,7 @@ onDestroy(() => {
 
 <svelte:head>
   <title>{isDirty ? '● ' : ''}{$t('settings.title')} - Postie</title>
-  <meta name="description" content="Configure your upload settings" />
+  <meta name="description" content={$t('settings.header.description')} />
 </svelte:head>
 
 <div class="space-y-5">
@@ -339,7 +337,7 @@ onDestroy(() => {
         <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-error" />
         <p class="text-sm">
           <strong>{$t('settings.header.status.configuration_error')}:</strong>
-          {criticalConfigErrorMessage}
+          {displayError(criticalConfigErrorMessage, $t)}
         </p>
       </div>
     </div>
@@ -384,7 +382,7 @@ onDestroy(() => {
     {#key formKey}
     <div>
       <div role="tablist" class="tabs settings-tabs">
-        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label="Core Configuration" checked={activeTab === 0} onchange={() => (activeTab = 0)} />
+        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label={$t('settings.tabs.core_configuration')} checked={activeTab === 0} onchange={() => (activeTab = 0)} />
         <div role="tabpanel" class="tab-content">
           <div class="space-y-6">
             <GeneralSection bind:config={localConfig} />
@@ -392,7 +390,7 @@ onDestroy(() => {
           </div>
         </div>
 
-        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label="Upload Settings" checked={activeTab === 1} onchange={() => (activeTab = 1)} />
+        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label={$t('settings.tabs.upload_settings')} checked={activeTab === 1} onchange={() => (activeTab = 1)} />
         <div role="tabpanel" class="tab-content">
           <div class="space-y-6">
             <PostingSection bind:config={localConfig} />
@@ -405,7 +403,7 @@ onDestroy(() => {
           </div>
         </div>
 
-        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label="File Processing" checked={activeTab === 2} onchange={() => (activeTab = 2)} />
+        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label={$t('settings.tabs.file_processing')} checked={activeTab === 2} onchange={() => (activeTab = 2)} />
         <div role="tabpanel" class="tab-content">
           <div class="space-y-6">
             <FileNamingSection bind:config={localConfig} />
@@ -415,7 +413,7 @@ onDestroy(() => {
           </div>
         </div>
 
-        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label="Automation" checked={activeTab === 3} onchange={() => (activeTab = 3)} />
+        <input type="radio" name="settings_tabs" role="tab" class="tab" aria-label={$t('settings.tabs.automation')} checked={activeTab === 3} onchange={() => (activeTab = 3)} />
         <div role="tabpanel" class="tab-content">
           <div class="space-y-6">
             <WatcherSection bind:config={localConfig} />
@@ -432,14 +430,14 @@ onDestroy(() => {
     {#if isDirty || needsConfiguration}
       <div class="sticky bottom-0 z-10 -mx-1 pb-1 pt-2" transition:fly={{ y: 16 }}>
         <div class="settings-group">
-          <div class="settings-row">
+          <div class="settings-row flex-wrap">
             <span class="text-sm {isDirty ? 'text-base-content' : 'text-base-content/60'}">
               {#if isDirty}
                 <span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"></span>
                 {$t('settings.header.unsaved_changes')}
               {/if}
             </span>
-            <div class="flex items-center gap-2">
+            <div class="ml-auto flex flex-wrap items-center gap-2">
               {#if isDirty}
                 <button type="button" class="btn btn-sm btn-ghost" onclick={discardChanges} disabled={saving} transition:fade={{ speed: "fast" }}>
                   {$t('settings.header.discard_changes')}

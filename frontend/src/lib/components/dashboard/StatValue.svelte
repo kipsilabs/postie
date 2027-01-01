@@ -1,4 +1,5 @@
 <script lang="ts">
+import { locale } from "$lib/i18n";
 import { duration, easing } from "$lib/motion";
 import { Tween } from "svelte/motion";
 import { untrack } from "svelte";
@@ -25,5 +26,5 @@ const toneClass = {
 </script>
 
 <div class="text-xl font-semibold tabular-nums leading-tight {tone && value > 0 ? toneClass[tone] : ''}">
-	{Math.round(shown.current).toLocaleString()}
+	{Math.round(shown.current).toLocaleString($locale ?? undefined)}
 </div>

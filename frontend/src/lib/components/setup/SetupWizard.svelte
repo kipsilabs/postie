@@ -80,7 +80,7 @@ const SLIDE_PX = 28;
 		<!-- Header: logo, title and step indicator -->
 		<header class="wizard-header">
 			<img src={logo} alt="Postie" class="postie-logo h-9 w-9 shrink-0" loading="lazy" />
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 basis-48">
 				<h1 class="truncate text-base font-semibold">
 					{$t("setup.wizard_title")}
 				</h1>
@@ -88,7 +88,7 @@ const SLIDE_PX = 28;
 					{$t("setup.wizard_subtitle")}
 				</p>
 			</div>
-			<div class="flex shrink-0 flex-col items-end gap-1.5" aria-live="polite">
+			<div class="ml-auto flex shrink-0 flex-col items-end gap-1.5" aria-live="polite">
 				<div class="flex items-center gap-1.5" aria-hidden="true">
 					{#each steps as step (step.id)}
 						<span
@@ -223,7 +223,7 @@ const SLIDE_PX = 28;
 		width: 1.25rem;
 		background: var(--color-primary);
 	}
-	@media (max-width: 479px) {
+	@media (max-width: 559px) {
 		.wizard-header {
 			flex-wrap: wrap;
 		}
