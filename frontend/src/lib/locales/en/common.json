@@ -14,7 +14,8 @@
 			"registrationError": "Unable to register. Check your details or sign in if an account already exists.",
 			"connectionError": "Cannot connect to the server. Please reload to retry.",
 			"tooManyAttempts": "Too many attempts. Wait one minute and try again.",
-			"logoutError": "Unable to sign out."
+			"logoutError": "Unable to sign out.",
+			"register_username": "Username"
 		},
 		"nav": {
 			"dashboard": "Dashboard",
@@ -80,7 +81,7 @@
 			"files_added": "Files added",
 			"files_added_description": "Files have been added to the queue",
 			"queue_cleared": "Queue cleared",
-			"queue_cleared_description": "Completed and failed items have been removed",
+			"queue_cleared_description": "Pending, completed and failed items have been removed from the queue.",
 			"upload_cancelled": "Upload cancelled",
 			"upload_cancelled_description": "The upload has been cancelled successfully",
 			"job_cancelled": "Job cancelled",
@@ -104,7 +105,10 @@
 			"item_retried": "Item successfully retried",
 			"failed_to_retry_item": "Failed to retry item",
 			"item_cancelled": "Item cancelled",
-			"failed_to_cancel_item": "Failed to cancel item"
+			"failed_to_cancel_item": "Failed to cancel item",
+			"wails_only_feature": "Available only in the desktop app.",
+			"error_selecting_directory": "Failed to select directory",
+			"upload_failed": "Upload failed"
 		},
 		"app_name": "Postie",
 		"appearance": {
@@ -117,6 +121,30 @@
 			"connected": "Connected",
 			"reconnecting": "Reconnecting…",
 			"disconnected": "Disconnected"
+		},
+		"errors": {
+			"client_unavailable": "Client unavailable",
+			"web_only": "Available only in the web app.",
+			"no_providers": "All NNTP providers are unavailable.",
+			"network": "Could not reach the server. Check your connection.",
+			"websocket": "WebSocket connection failed.",
+			"disconnected": "Connection lost.",
+			"client_closed": "Client closed.",
+			"host": "Enter a server host.",
+			"port": "Enter a port between 1 and 65535.",
+			"upload_server": "Configure at least one upload server.",
+			"groups": "Add at least one newsgroup.",
+			"output_directory": "Choose an output directory.",
+			"disk_space": "Not enough disk space to save configuration.",
+			"lookup_url": "Use an HTTP or HTTPS lookup URL without embedded credentials.",
+			"lookup_timeout": "The lookup timeout must be positive and at most 5 minutes.",
+			"http": "HTTP error {status}",
+			"connection_timeout": "Connection timed out after 30 seconds.",
+			"authentication": "Authentication failed — {reason}",
+			"response": "Unexpected response — {reason}",
+			"rejected": "Post rejected — {reason}",
+			"connection": "Connection failed — {reason}",
+			"server_summary": "Could not connect to {count, plural, =1 {# server} other {# servers}} ({hosts}). Last error on server {number} ({host}) — {error}"
 		}
 	},
 	"logs": {

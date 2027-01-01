@@ -135,13 +135,13 @@ const articleSizePresets = [
 	{ label: "1MB", value: 1, unit: "MB" },
 ];
 
-const throttleRatePresets = [
-	{ label: "Unlimited", value: 0 },
+const throttleRatePresets = $derived([
+	{ label: $t("settings.posting.unlimited"), value: 0 },
 	{ label: "5 MB/s", value: 5 },
 	{ label: "10 MB/s", value: 10 },
 	{ label: "25 MB/s", value: 25 },
 	{ label: "50 MB/s", value: 50 },
-];
+]);
 
 // Functions
 function addGroup() {
@@ -281,7 +281,7 @@ function updateThrottleRate() {
 						id="default-from"
 						class="input input-sm w-72 max-sm:w-full"
 						bind:value={defaultFrom}
-						placeholder="Poster <poster@example.com>"
+						placeholder={$t('settings.posting.headers.from_placeholder')}
 						type="text"
 					/>
 				</FieldRow>

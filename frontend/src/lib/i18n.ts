@@ -23,11 +23,26 @@ register('fr', () => import('./locales/fr/dashboard.json'));
 register('fr', () => import('./locales/fr/settings.json'));
 register('fr', () => import('./locales/fr/metrics.json'));
 
+register('pt-BR', () => import('./locales/pt-BR/common.json'));
+register('pt-BR', () => import('./locales/pt-BR/setup.json'));
+register('pt-BR', () => import('./locales/pt-BR/dashboard.json'));
+register('pt-BR', () => import('./locales/pt-BR/settings.json'));
+register('pt-BR', () => import('./locales/pt-BR/metrics.json'));
+
 register('tr', () => import('./locales/tr/common.json'));
 register('tr', () => import('./locales/tr/setup.json'));
 register('tr', () => import('./locales/tr/dashboard.json'));
 register('tr', () => import('./locales/tr/settings.json'));
 register('tr', () => import('./locales/tr/metrics.json'));
+
+// Available locales for language switcher
+export const availableLocales = [
+  { code: "en", name: "English", flag: "🇺🇸" },
+  { code: "es", name: "Español", flag: "🇪🇸" },
+  { code: "fr", name: "Français", flag: "🇫🇷" },
+  { code: "pt-BR", name: "Português (Brasil)", flag: "🇧🇷" },
+  { code: "tr", name: "Türkçe", flag: "🇹🇷" },
+];
 
 // Initialize the i18n library
 init({
@@ -40,7 +55,7 @@ function getInitialLocale(): string {
   if (browser) {
     // Check localStorage first
     const stored = localStorage.getItem('locale');
-    if (stored && ['en', 'es', 'fr', 'tr'].includes(stored)) {
+    if (stored && availableLocales.some(({ code }) => code === stored)) {
       return stored;
     }
 
@@ -54,7 +69,8 @@ function getInitialLocale(): string {
 // Helper function to get the browser's preferred language
 export function getBrowserLocale(): string {
   if (typeof navigator !== "undefined") {
-    const language = navigator.language;
+    const language = navigator.language.toLowerCase();
+    if (language === "pt" || language.startsWith("pt-")) return "pt-BR";
     if (language.startsWith("es")) return "es";
     if (language.startsWith("fr")) return "fr";
     if (language.startsWith("tr")) return "tr";
@@ -77,14 +93,6 @@ export function setStoredLocale(newLocale: string): void {
   }
 }
 
-// Available locales for language switcher
-export const availableLocales = [
-  { code: "en", name: "English", flag: "🇺🇸" },
-  { code: "es", name: "Español", flag: "🇪🇸" },
-  { code: "fr", name: "Français", flag: "🇫🇷" },
-  { code: "tr", name: "Türkçe", flag: "🇹🇷" },
-];
-
 // Custom getLocale function
 export function getLocale(): string {
   return get(locale) || 'en';
@@ -92,7 +100,7 @@ export function getLocale(): string {
 
 // Custom function to change locale and persist it
 export function setLocale(newLocale: string): void {
-  if (['en', 'es', 'fr', 'tr'].includes(newLocale)) {
+  if (availableLocales.some(({ code }) => code === newLocale)) {
     locale.set(newLocale);
     setStoredLocale(newLocale);
   }

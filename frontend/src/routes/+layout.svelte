@@ -1,4 +1,5 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import { afterNavigate, goto } from "$app/navigation";
 import { page } from "$app/state";
 import apiClient from "$lib/api/client";
@@ -101,8 +102,8 @@ async function loadAppStatus() {
 			page.route.id !== "/setup"
 		) {
 			toastStore.error(
-				$t("common.common.error"),
-				$t("common.messages.error_saving"),
+				$t("settings.header.status.configuration_error"),
+				$t("settings.header.alerts.configuration_error_description"),
 			);
 			goto("/settings");
 		}
@@ -207,10 +208,10 @@ function handler(error: unknown, _reset: () => void) {
 			</div>
 			<div class="space-y-2">
 				<h1 class="text-2xl font-bold">{$t('common.common.error')}</h1>
-				<p class="text-base-content/70">{(error as Error).message}</p>
+				<p class="text-base-content/70">{displayError((error as Error).message, $t)}</p>
 			</div>
 			<button class="btn btn-primary" onclick={() => window.location.reload()}>
-				Reload
+				{$t('errorPage.reload')}
 			</button>
 		</div>
 	{/snippet}

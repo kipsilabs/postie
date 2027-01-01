@@ -61,13 +61,24 @@
 		"empty": "No matching log lines",
 		"copy": "Copy",
 		"copied": "Logs copied to clipboard",
-		"copy_error": "Could not copy logs"
+		"copy_error": "Could not copy logs",
+		"load_error": "Failed to load backend logs: {error}",
+		"parse_error": "Failed to parse log line: \"{line}\"",
+		"levels": {
+			"debug": "Debug",
+			"log": "Log",
+			"info": "Info",
+			"warn": "Warning",
+			"error": "Error"
+		},
+		"clear_filters": "Clear filters"
 	},
 	"errorPage": {
 		"title": "Something went wrong",
 		"description": "Try reloading the page, or go back to the dashboard.",
 		"back": "Back to Dashboard",
 		"reload": "Reload",
-		"document_title": "Error {status} - Postie"
+		"document_title": "Error {status} - Postie",
+		"not_found": "Page not found"
 	}
 }

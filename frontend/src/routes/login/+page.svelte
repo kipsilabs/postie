@@ -43,7 +43,7 @@ async function submit(event: SubmitEvent) {
 }
 </script>
 
-<svelte:head><title>{$t("common.auth.signIn")} · Postie</title></svelte:head>
+<svelte:head><title>{$t(registration ? "common.auth.createAdmin" : "common.auth.signIn")} · Postie</title></svelte:head>
 <div class="login-wrap">
 	<div class="login-panel animate-fade-up">
 		<img src={logo} alt="Postie" class="postie-logo mx-auto h-14 w-14 object-contain" />
@@ -52,7 +52,7 @@ async function submit(event: SubmitEvent) {
 		{#if error}<p class="alert alert-error alert-soft mt-4 py-2 text-sm animate-fade-in" role="alert">{error}</p>{/if}
 		{#if ready}
 			<form onsubmit={submit} class="mt-5 flex flex-col gap-3.5" in:fade={{ speed: "base" }}>
-				<label class="flex flex-col gap-1" for="username"><span class="text-sm font-medium">{$t("common.auth.username")}</span>
+				<label class="flex flex-col gap-1" for="username"><span class="text-sm font-medium">{$t(registration ? "common.auth.register_username" : "common.auth.username")}</span>
 					<input id="username" name="username" class="input w-full" bind:value={username} autocomplete="username" required minlength={registration ? 3 : undefined} maxlength={registration ? 128 : 254} />
 				</label>
 				{#if registration}

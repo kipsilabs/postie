@@ -1,8 +1,9 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import { segmentedKeys } from "$lib/actions/segmentedKeys";
 import apiClient from "$lib/api/client";
 import type { QueueRecoveryResult } from "$lib/api/web-client";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { toastStore } from "$lib/stores/toast";
 import { fade, fly, listFlip } from "$lib/motion";
 import { formatDate, formatDuration, formatFileSize } from "$lib/utils";
@@ -143,10 +144,7 @@ async function confirmRemove() {
 	try {
 		await apiClient.removeFromQueue(id);
 		await loadQueue();
-		toastStore.success(
-			$t("common.messages.item_removed"),
-			$t("common.messages.item_removed_description"),
-		);
+		toastStore.success($t("common.messages.item_removed"));
 	} catch (error) {
 		console.error("Failed to remove item from queue:", error);
 		toastStore.error($t("common.messages.failed_to_remove_item"), String(error));
@@ -359,7 +357,7 @@ function truncate(message: string, max: number): string {
   <!-- Header -->
   <div class="flex items-baseline gap-2 mb-2">
     <div class="section-label !m-0">{$t("dashboard.queue.title")}</div>
-    <span class="text-xs text-base-content/65 tabular-nums">{totalItems} {$t("dashboard.queue.items")}</span>
+    <span class="text-xs text-base-content/65 tabular-nums">{totalItems} {$t("dashboard.queue.items", { values: { count: totalItems } })}</span>
   </div>
 
   {#if !initialLoad}
@@ -386,6 +384,7 @@ function truncate(message: string, max: number): string {
         <input
           type="search"
           class="input input-sm pl-8 w-44"
+          aria-label={$t("dashboard.queue.search_placeholder")}
           placeholder={$t("dashboard.queue.search_placeholder")}
           bind:value={searchQuery}
         />
@@ -414,7 +413,7 @@ function truncate(message: string, max: number): string {
         <label for="items-per-page" class="text-xs text-base-content/60 hidden sm:block">
           {$t("dashboard.queue.items_per_page")}
         </label>
-        <select id="items-per-page" class="select select-sm w-auto" value={itemsPerPage} onchange={changeItemsPerPage}>
+        <select id="items-per-page" aria-label={$t("dashboard.queue.items_per_page")} class="select select-sm w-auto" value={itemsPerPage} onchange={changeItemsPerPage}>
           <option value={5}>5</option>
           <option value={10}>10</option>
           <option value={25}>25</option>
@@ -438,6 +437,11 @@ function truncate(message: string, max: number): string {
           </div>
         {/each}
       </div>
+    </div>
+  {:else if filteredItems.length === 0 && (statusFilter || searchQuery.trim())}
+    <div class="settings-group py-12 px-4 text-center" in:fade>
+      <h3 class="text-sm font-medium">{$t("dashboard.queue.no_matches")}</h3>
+      <p class="text-sm text-base-content/60">{$t("dashboard.queue.no_matches_hint")}</p>
     </div>
   {:else if totalItems === 0}
     <!-- Empty state -->
@@ -465,12 +469,12 @@ function truncate(message: string, max: number): string {
               <input
                 type="checkbox"
                 class="checkbox checkbox-sm mt-0.5 shrink-0"
-                checked={selectedIds.has(item.id)}
+                aria-label={item.fileName} checked={selectedIds.has(item.id)}
                 onclick={() => toggleItem(item.id)}
               />
               <div class="min-w-0 flex-1">
                 <div class="text-sm font-medium truncate" title={item.fileName}>{item.fileName}</div>
-                <div class="text-xs text-base-content/60 mt-0.5 tabular-nums">{formatFileSize(item.size)}</div>
+                <div class="text-xs text-base-content/60 mt-0.5 tabular-nums">{formatFileSize(item.size, $locale)}</div>
               </div>
             </div>
             <div class="flex flex-col items-end gap-1 shrink-0">
@@ -481,11 +485,11 @@ function truncate(message: string, max: number): string {
             </div>
           </div>
           {#if item.errorMessage}
-            <p class="text-xs text-error mt-1.5 break-words leading-snug">{truncate(item.errorMessage, 100)}</p>
+            <p class="text-xs text-error mt-1.5 break-words leading-snug">{truncate(displayError(item.errorMessage, $t), 100)}</p>
           {/if}
           <div class="flex items-center justify-between mt-1.5">
             <div class="text-xs text-base-content/65 tabular-nums">
-              {formatDate(item.createdAt)}
+              {formatDate(item.createdAt, $locale)}
               {#if durationOf(item)}
                 <span class="ml-2 inline-flex items-center gap-0.5">
                   <Clock class="w-3 h-3" />{durationOf(item)}
@@ -547,7 +551,7 @@ function truncate(message: string, max: number): string {
                 <input
                   type="checkbox"
                   class="checkbox checkbox-sm"
-                  checked={selectedIds.has(item.id)}
+                  aria-label={item.fileName} checked={selectedIds.has(item.id)}
                   onclick={() => toggleItem(item.id)}
                 />
               </td>
@@ -557,7 +561,7 @@ function truncate(message: string, max: number): string {
                   <div class="text-xs text-base-content/65 truncate" title={item.path}>{item.path}</div>
                 </div>
               </td>
-              <td class="tabular-nums whitespace-nowrap">{formatFileSize(item.size)}</td>
+              <td class="tabular-nums whitespace-nowrap">{formatFileSize(item.size, $locale)}</td>
               <td>
                 <div class="flex items-center gap-2 flex-wrap">
                   {#if !(item.status === "complete" && item.verificationStatus === "pending_verification")}
@@ -566,7 +570,7 @@ function truncate(message: string, max: number): string {
                   <VerificationBadge {item} />
                 </div>
                 {#if item.errorMessage}
-                  <p class="text-xs text-error mt-1 max-w-xs break-words leading-snug">{truncate(item.errorMessage, 120)}</p>
+                  <p class="text-xs text-error mt-1 max-w-xs break-words leading-snug">{truncate(displayError(item.errorMessage, $t), 120)}</p>
                 {/if}
               </td>
               <td>
@@ -592,10 +596,10 @@ function truncate(message: string, max: number): string {
                 {/if}
               </td>
               <td class="whitespace-nowrap">
-                <div class="tabular-nums">{formatDate(item.createdAt)}</div>
+                <div class="tabular-nums">{formatDate(item.createdAt, $locale)}</div>
                 {#if item.completedAt}
                   <div class="text-xs text-base-content/65 tabular-nums">
-                    {$t("dashboard.queue.completed")}: {formatDate(item.completedAt)}
+                    {$t("dashboard.queue.completed")}: {formatDate(item.completedAt, $locale)}
                   </div>
                 {/if}
                 {#if durationOf(item)}

@@ -39,45 +39,53 @@ $effect(() => {
 
 // Enhanced error handling for structured API responses
 function parseApiError(error: any): { title: string; message: string; details?: string } {
-	// Check if it's a structured error response from our API
-	if (error?.response?.data?.error) {
-		const apiError = error.response.data;
-		
-		// Map error codes to user-friendly messages
+	// WebClient.post wraps the server's JSON response in Error.message.
+	let apiError = error?.response?.data;
+	if (!apiError && error instanceof Error && error.message.startsWith("{")) {
+		try {
+			apiError = JSON.parse(error.message);
+		} catch {
+			// Keep the original diagnostic if the response isn't JSON.
+		}
+	}
+	if (apiError?.code) {
 		switch (apiError.code) {
-			case 'SERVER_VALIDATION_FAILED':
+			case "SERVER_VALIDATION_FAILED":
 				return {
 					title: $t("setup.errors.server_validation_title"),
 					message: $t("setup.errors.server_validation_message"),
-					details: apiError.details
 				};
-			case 'FILESYSTEM_ERROR':
+			case "FILESYSTEM_ERROR":
 				return {
 					title: $t("setup.errors.filesystem_title"),
 					message: $t("setup.errors.filesystem_message"),
-					details: apiError.details
 				};
-			case 'CONFIG_SAVE_FAILED':
+			case "CONFIG_SAVE_FAILED":
 				return {
 					title: $t("setup.errors.config_save_title"),
 					message: $t("setup.errors.config_save_message"),
-					details: apiError.details
 				};
-			case 'INVALID_INPUT':
+			case "INVALID_INPUT":
 				return {
 					title: $t("setup.errors.invalid_input_title"),
-					message: $t("setup.errors.invalid_input_message"),
-					details: apiError.details
+					message: apiError.message === "Invalid output directory"
+						? $t("common.errors.output_directory")
+						: $t("setup.errors.invalid_input_message"),
+				};
+			case "INTERNAL_ERROR":
+				return {
+					title: $t("setup.errors.generic_title"),
+					message: $t("setup.errors.generic_message"),
 				};
 			default:
 				return {
 					title: $t("setup.errors.generic_title"),
 					message: apiError.message || $t("setup.errors.generic_message"),
-					details: apiError.details
+					details: apiError.details,
 				};
 		}
 	}
-	
+
 	// Handle network errors
 	if (error?.code === 'NETWORK_ERROR' || error?.message?.includes('Network Error')) {
 		return {
@@ -87,7 +95,7 @@ function parseApiError(error: any): { title: string; message: string; details?: 
 	}
 	
 	// Handle timeout errors
-	if (error?.code === 'ECONNABORTED' || error?.message?.includes('timeout')) {
+	if (error?.name === 'TimeoutError' || error?.code === 'ECONNABORTED' || error?.message?.includes('timeout')) {
 		return {
 			title: $t("setup.errors.timeout_title"),
 			message: $t("setup.errors.timeout_message")
@@ -137,7 +145,7 @@ async function handleWizardComplete(
 
 <svelte:head>
 	<title>{$t("setup.title")} - Postie</title>
-	<meta name="description" content="Set up Postie with your NNTP servers and directories" />
+	<meta name="description" content={$t('setup.description')} />
 </svelte:head>
 
 {#if isLoading}

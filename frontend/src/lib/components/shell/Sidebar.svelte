@@ -1,6 +1,6 @@
 <script lang="ts">
 import logo from "$lib/assets/images/logo.png";
-import { availableLocales, locale, setStoredLocale, t } from "$lib/i18n";
+import { availableLocales, locale, setLocale, t } from "$lib/i18n";
 import { Globe, LogOut, X } from "lucide-svelte";
 import { onMount, tick } from "svelte";
 import { NAV_ITEMS } from "./navItems";
@@ -136,15 +136,12 @@ function handleNavClick(event: MouseEvent, disabled: boolean) {
 					<Globe class="h-4 w-4" />
 				</div>
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<ul tabindex="0" class="dropdown-content menu z-50 w-40 bg-base-100 p-1">
+				<ul tabindex="0" class="dropdown-content menu z-50 w-48 bg-base-100 p-1">
 					{#each availableLocales as lang}
 						<li>
 							<button
 								class:menu-active={$locale === lang.code}
-								onclick={() => {
-									setStoredLocale(lang.code);
-									locale.set(lang.code);
-								}}
+								onclick={() => setLocale(lang.code)}
 							>
 								{lang.flag} {lang.name}
 							</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import apiClient from "$lib/api/client";
 import {
   EVENT_PROCESSING_AUTO_PAUSED,
@@ -6,7 +7,8 @@ import {
   EVENT_PROCESSING_RESUMED,
   type ProcessingPauseEvent,
 } from "$lib/api/events";
-import { t } from "$lib/i18n";
+import { formatFileSize } from "$lib/utils";
+import { locale, t } from "$lib/i18n";
 import { toastStore } from "$lib/stores/toast";
 import { uploadActions, uploadStore } from "$lib/stores/upload";
 import { isUploading } from "$lib/stores/app";
@@ -70,14 +72,6 @@ onDestroy(() => {
   apiClient.off(EVENT_PROCESSING_AUTO_PAUSED, applyPauseEvent);
 });
 
-function formatFileSize(bytes: number): string {
-	if (bytes === 0) return "0 Bytes";
-	const k = 1024;
-	const sizes = ["Bytes", "KB", "MB", "GB"];
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
-	return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`;
-}
-
 async function cancelCurrentUpload() {
 	try {
 		// Cancel the upload (this will abort the XMLHttpRequest)
@@ -91,10 +85,7 @@ async function cancelCurrentUpload() {
 			console.warn("Server-side cancel failed:", serverError);
 		}
 
-		toastStore.success(
-			$t("common.messages.upload_cancelled"),
-			"Upload has been cancelled",
-		);
+		toastStore.success($t("common.messages.upload_cancelled"));
 	} catch (error) {
 		console.error("Failed to cancel upload:", error);
 		toastStore.error($t("common.common.error"), String(error));
@@ -105,13 +96,10 @@ async function pauseProcessing() {
   try {
     await apiClient.pauseProcessing();
     isPaused = true;
-    toastStore.success(
-      $t("dashboard.progress.paused"),
-      $t("dashboard.progress.paused_description")
-    );
+    toastStore.success($t("dashboard.progress.paused"));
   } catch (error) {
     console.error("Failed to pause processing:", error);
-    toastStore.error($t("common.messages.error"), String(error));
+    toastStore.error($t("common.common.error"), String(error));
   }
 }
 
@@ -119,13 +107,10 @@ async function resumeProcessing() {
   try {
     await apiClient.resumeProcessing();
     isPaused = false;
-    toastStore.success(
-      $t("dashboard.progress.resumed"),
-      $t("dashboard.progress.resumed_description")
-    );
+    toastStore.success($t("dashboard.progress.resumed"));
   } catch (error) {
     console.error("Failed to resume processing:", error);
-    toastStore.error($t("common.messages.error"), String(error));
+    toastStore.error($t("common.common.error"), String(error));
   }  
 }
 
@@ -148,15 +133,9 @@ async function handleFolderUpload() {
       await apiClient.uploadFolders(folderPaths);
 
       if (folderPaths.length === 1) {
-        toastStore.success(
-          $t("dashboard.header.folder_added"),
-          $t("dashboard.header.folder_added_description")
-        );
+        toastStore.success($t("dashboard.header.folder_added"));
       } else {
-        toastStore.success(
-          $t("dashboard.header.folders_added"),
-          $t("dashboard.header.folders_added_description", { values: { count: folderPaths.length } })
-        );
+        toastStore.success($t("dashboard.header.folders_added_description", { values: { count: folderPaths.length } }));
       }
     } else {
       // Web mode: use hidden input with webkitdirectory attribute
@@ -186,10 +165,7 @@ async function handleFolderUpload() {
             );
 
             uploadActions.completeUpload();
-            toastStore.success(
-              $t("dashboard.header.folder_added"),
-              $t("dashboard.header.folder_added_description")
-            );
+            toastStore.success($t("dashboard.header.folder_added"));
           } catch (error) {
             console.error("Folder upload failed:", error);
             toastStore.error($t("common.common.error"), String(error));
@@ -215,9 +191,9 @@ $effect(() => {
 {#snippet toolbarActions()}
   <div class="flex items-center gap-1.5">
     {#if !$uploadStore.isUploading}
-      <button class="btn btn-primary btn-sm" onclick={handleUpload} disabled={needsConfiguration}>
+      <button class="btn btn-primary btn-sm" aria-label={$t("dashboard.header.add_files")} title={$t("dashboard.header.add_files")} onclick={handleUpload} disabled={needsConfiguration}>
         <Plus class="w-4 h-4" />
-        {$t("dashboard.header.add_files")}
+        <span class="hidden min-[420px]:inline">{$t("dashboard.header.add_files")}</span>
       </button>
     {/if}
     <div class="toolbar-cluster contents">
@@ -272,7 +248,7 @@ $effect(() => {
       <div class="settings-row !block">
         <div class="flex items-center justify-between gap-3">
           <span class="text-sm font-medium">
-            Uploading {$uploadStore.files.length} file{$uploadStore.files.length !== 1 ? 's' : ''}
+            {$t("dashboard.progress.uploading_files", { values: { count: $uploadStore.files.length } })}
           </span>
           <div class="flex items-center gap-2">
             <span class="text-sm text-base-content/70 tabular-nums">{Math.round($uploadStore.totalProgress)}%</span>
@@ -293,14 +269,14 @@ $effect(() => {
           aria-valuenow={Math.round($uploadStore.totalProgress)}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Upload progress"
+          aria-label={$t("dashboard.progress.title")}
         >
           <div class="progress-fill" style="transform: scaleX({Math.min(1, Math.max(0, $uploadStore.totalProgress / 100))})"></div>
         </div>
         {#if $uploadStore.files.length > 0}
           {@const currentFile = $uploadStore.files.find(f => f.status === 'uploading' || f.status === 'processing') || $uploadStore.files[0]}
           <div class="mt-1.5 text-xs text-base-content/60 truncate tabular-nums">
-            {currentFile.name} ({formatFileSize(currentFile.size)})
+            {currentFile.name} ({formatFileSize(currentFile.size, $locale)})
           </div>
         {/if}
       </div>
@@ -311,7 +287,7 @@ $effect(() => {
     <div class="alert alert-error alert-soft" in:fly out:fade>
       <AlertTriangle class="w-4 h-4" />
       <span>
-        <span class="font-semibold">{$t("dashboard.alerts.config_error")}</span>
+        <span class="block font-semibold">{$t("dashboard.alerts.config_error")}</span>
         {@html $t("dashboard.alerts.config_error_description", { values: { settingsLink: `<a href="/settings" class="font-medium underline hover:no-underline">${$t("dashboard.alerts.settings_link")}</a>` } })}
       </span>
     </div>
@@ -319,7 +295,7 @@ $effect(() => {
     <div class="alert alert-warning alert-soft" in:fly out:fade>
       <AlertTriangle class="w-4 h-4" />
       <span>
-        <span class="font-semibold">{$t("dashboard.alerts.config_required")}</span>
+        <span class="block font-semibold">{$t("dashboard.alerts.config_required")}</span>
         {@html $t("dashboard.alerts.config_required_description", { values: { settingsLink: `<a href="/settings" class="font-medium underline hover:no-underline">${$t("dashboard.alerts.settings_link")}</a>` } })}
       </span>
     </div>
@@ -329,8 +305,8 @@ $effect(() => {
     <div class="alert alert-warning alert-soft" in:fly out:fade>
       <Pause class="w-4 h-4" />
       <span>
-        <span class="font-semibold">{$t("dashboard.alerts.auto_paused")}</span>
-        {autoPauseReason}
+        <span class="block font-semibold">{$t("dashboard.alerts.auto_paused")}</span>
+        {displayError(autoPauseReason, $t)}
       </span>
     </div>
   {/if}

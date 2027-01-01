@@ -1,10 +1,11 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import apiClient from "$lib/api/client";
 import {
 	EVENT_NNTP_POOL_METRICS_UPDATED,
 	type NntpPoolMetricsEvent,
 } from "$lib/api/events";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { duration, easing } from "$lib/motion";
 import { toolbar } from "$lib/stores/toolbar";
 import { toastStore } from "$lib/stores/toast";
@@ -84,7 +85,7 @@ function formatBytes(bytes: number): string {
 	const k = 1024;
 	const sizes = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 	const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
-	return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+	return (bytes / Math.pow(k, i)).toLocaleString($locale ?? undefined, { maximumFractionDigits: 2 }) + " " + sizes[i];
 }
 
 function formatSpeed(bytesPerSec: number): string {
@@ -93,7 +94,7 @@ function formatSpeed(bytesPerSec: number): string {
 }
 
 function formatNumber(num: number): string {
-	return num.toLocaleString();
+	return num.toLocaleString($locale ?? undefined);
 }
 
 // Smoothly animated headline values (first value snaps, later ones tween).
@@ -184,7 +185,7 @@ $effect(() => {
 			<AlertCircle class="h-4 w-4" />
 			<div>
 				<h3 class="font-medium">{$t('metrics.error_title')}</h3>
-				<div class="text-sm opacity-75">{error}</div>
+				<div class="text-sm opacity-75">{displayError(error, $t)}</div>
 			</div>
 		</div>
 	{:else if metrics}

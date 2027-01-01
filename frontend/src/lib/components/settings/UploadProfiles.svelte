@@ -58,7 +58,7 @@ function removeProvider(key: string) {
 <fieldset class="mb-4 min-w-0 space-y-3 rounded-(--radius-box) border border-base-300 p-4" disabled={saving}>
 	<legend class="px-1 text-sm font-semibold">{$t("settings.upload_profiles.title")}</legend>
 	<div class="flex flex-wrap items-end gap-3">
-		<div class="w-full sm:w-64">
+		<div class="w-full sm:w-80">
 			<label for="active-upload-profile" class="label text-sm">{$t("settings.upload_profiles.active")}</label>
 			<select
 				id="active-upload-profile"

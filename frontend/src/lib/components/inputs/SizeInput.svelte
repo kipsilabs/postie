@@ -1,4 +1,5 @@
 <script lang="ts">
+import { locale } from "$lib/i18n";
 import FieldRow from "./FieldRow.svelte";
 import PresetChips from "./PresetChips.svelte";
 // Types
@@ -98,7 +99,7 @@ const dynamicMaxValue = $derived(
 );
 
 const byteDisplay = $derived(
-	showBytes ? `(${value.toLocaleString()} bytes)` : "",
+	showBytes ? `(${value.toLocaleString($locale ?? undefined)} bytes)` : "",
 );
 
 function unitToBytes(val: number, unit: string): number {

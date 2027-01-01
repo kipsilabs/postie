@@ -110,7 +110,7 @@ async function selectTempDirectory() {
 		}
 	} catch (error) {
 		console.error("Failed to select temp directory:", error);
-		toastStore.error($t("common.messages.error"), "Failed to select directory");
+		toastStore.error($t("common.messages.error_selecting_directory"));
 	}
 }
 

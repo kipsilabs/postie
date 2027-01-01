@@ -55,7 +55,7 @@ onMount(() => {
 		const errMessage = error as string;
 		console.log("Upload error:", errMessage);
 		// Handle upload errors from server
-		toastStore.error($t("common.common.error"), errMessage || "Upload failed");
+		toastStore.error($t("common.common.error"), errMessage || $t("common.messages.upload_failed"));
 	});
 
 	// Listen for job permanent failure events
@@ -190,10 +190,7 @@ async function handleFileUpload(files: FileList) {
 			// Listen for completion via WebSocket events
 			// The files will be marked as completed when queue updates come through
 
-			toastStore.success(
-				$t("common.common.success"),
-				$t("common.messages.files_added_description"),
-			);
+			toastStore.success($t("dashboard.header.files_added", { values: { count: files.length } }));
 		}
 	} catch (error) {
 		const err = error as Error;
@@ -218,10 +215,7 @@ async function handleUpload() {
 			const paths = await apiClient.selectFiles();
 			if (paths.length === 0) return;
 			await apiClient.addFilePaths(paths);
-			toastStore.success(
-				$t("common.common.success"),
-				$t("common.messages.files_added_description"),
-			);
+			toastStore.success($t("dashboard.header.files_added", { values: { count: paths.length } }));
 			return;
 		}
 
@@ -243,8 +237,8 @@ async function handleUpload() {
 
 		if (errorMessage.includes("configuration required")) {
 			toastStore.error(
-				$t("common.common.error"),
-				$t("common.messages.error_saving"),
+				$t("settings.header.status.configuration_required"),
+				$t("settings.server.no_servers_description"),
 			);
 			goto("/settings");
 		} else if (errorMessage.includes("runtime not available")) {
@@ -258,7 +252,7 @@ async function handleUpload() {
 
 <svelte:head>
   <title>{$t('dashboard.title')} - Postie</title>
-  <meta name="description" content="Manage your uploads and monitor progress" />
+  <meta name="description" content={$t('dashboard.header.description')} />
 </svelte:head>
 
 <div>

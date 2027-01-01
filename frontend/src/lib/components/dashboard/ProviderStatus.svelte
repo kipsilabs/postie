@@ -1,11 +1,12 @@
 <script lang="ts">
+import { displayError } from "$lib/error-display";
 import apiClient from "$lib/api/client";
 import { startLiveFallback } from "$lib/api/live-fallback";
 import {
 	EVENT_NNTP_POOL_METRICS_UPDATED,
 	type NntpPoolMetricsEvent,
 } from "$lib/api/events";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { classifyProvider, type ProviderSnapshot, type ProviderState } from "$lib/provider-status";
 import { backend } from "$lib/api/models";
 import { fade } from "$lib/motion";
@@ -90,7 +91,7 @@ function formatBytes(bytes: number): string {
 	const k = 1024;
 	const sizes = ["B", "KB", "MB", "GB", "TB"];
 	const i = Math.floor(Math.log(bytes) / Math.log(k));
-	return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+	return (bytes / Math.pow(k, i)).toLocaleString($locale ?? undefined, { maximumFractionDigits: 2 }) + " " + sizes[i];
 }
 
 function formatSpeed(bytesPerSec: number): string {
@@ -130,22 +131,22 @@ onDestroy(() => {
 	{:else if error}
 		<div class="alert alert-error" in:fade>
 			<AlertCircle class="w-4 h-4" />
-			<span>{$t("dashboard.provider.error")}: {error}</span>
+			<span>{$t("dashboard.provider.error")}: {displayError(error, $t)}</span>
 		</div>
 	{:else if poolMetrics?.providers && poolMetrics.providers.length > 0}
 		<div class="settings-group" in:fade>
 			{#each poolMetrics.providers as provider, i (i)}
 				<div class="settings-row !block">
-					<div class="flex items-center justify-between gap-3">
+					<div class="flex flex-wrap items-center justify-between gap-3">
 						<div class="flex items-center gap-2 min-w-0">
 							<span class="size-2 rounded-full shrink-0 {getProviderDotClass(provider)}"></span>
-							<span class="settings-row-title truncate">{provider.name || provider.host}</span>
+							<span class="settings-row-title truncate" title={provider.name || provider.host}>{provider.name || provider.host}</span>
 							<span class="text-xs {getProviderStatusClass(provider)}">{getProviderStatusText(provider)}</span>
 						</div>
 						<div class="text-xs text-base-content/60 tabular-nums text-right">
 							{$t("dashboard.provider.connections")}: {provider.activeConnections}/{provider.maxConnections}
 							{#if provider.availableSlots > 0}
-								({provider.availableSlots} {$t("dashboard.provider.free_slots")})
+								({provider.availableSlots} {$t("dashboard.provider.free_slots", { values: { count: provider.availableSlots } })})
 							{/if}
 						</div>
 					</div>
@@ -153,8 +154,8 @@ onDestroy(() => {
 					<div class="mt-1.5 flex flex-wrap gap-x-5 gap-y-0.5 text-xs text-base-content/60 tabular-nums">
 						<span>{$t("dashboard.provider.uploaded")}: <span class="text-base-content">{provider.bytesUploaded > 0 ? formatBytes(provider.bytesUploaded) : "—"}</span></span>
 						<span>{$t("dashboard.provider.inflight")}: <span class="text-base-content">{provider.inflight}</span></span>
-						<span>{$t("dashboard.provider.missing")}: <span class="text-base-content">{provider.missing.toLocaleString()}</span></span>
-						<span>{$t("dashboard.provider.errors")}: <span class={provider.totalErrors > 0 ? "text-error" : "text-base-content"}>{provider.totalErrors.toLocaleString()}</span></span>
+						<span>{$t("dashboard.provider.missing")}: <span class="text-base-content">{provider.missing.toLocaleString($locale ?? undefined)}</span></span>
+						<span>{$t("dashboard.provider.errors")}: <span class={provider.totalErrors > 0 ? "text-error" : "text-base-content"}>{provider.totalErrors.toLocaleString($locale ?? undefined)}</span></span>
 					</div>
 
 				</div>
@@ -170,7 +171,7 @@ onDestroy(() => {
 			{@render summaryRow($t("dashboard.provider.upload_speed"), poolMetrics.uploadSpeed > 0 ? formatSpeed(poolMetrics.uploadSpeed) : "—")}
 			{@render summaryRow($t("dashboard.provider.avg_upload_speed"), poolMetrics.uploadAvgSpeed > 0 ? formatSpeed(poolMetrics.uploadAvgSpeed) : "—")}
 			{@render summaryRow($t("dashboard.provider.uploaded"), poolMetrics.bytesUploaded > 0 ? formatBytes(poolMetrics.bytesUploaded) : "—")}
-			{@render summaryRow($t("dashboard.provider.total_errors"), poolMetrics.totalErrors.toLocaleString())}
+			{@render summaryRow($t("dashboard.provider.total_errors"), poolMetrics.totalErrors.toLocaleString($locale ?? undefined))}
 		</div>
 	{:else}
 		<div class="settings-group" in:fade>

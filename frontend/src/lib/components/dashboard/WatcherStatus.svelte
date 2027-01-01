@@ -1,6 +1,6 @@
 <script lang="ts">
 import apiClient from "$lib/api/client";
-import { t } from "$lib/i18n";
+import { locale, t } from "$lib/i18n";
 import { toastStore } from "$lib/stores/toast";
 import { onMount, onDestroy } from "svelte";
 import { fade, fly, listFlip } from "$lib/motion";
@@ -44,7 +44,7 @@ function formatNextRun(nextRunISO: string): string {
 
 function formatAbsoluteTime(nextRunISO: string): string {
   if (!nextRunISO) return "";
-  return new Date(nextRunISO).toLocaleString();
+  return new Date(nextRunISO).toLocaleString($locale ?? undefined);
 }
 
 function getWatcherDisplayName(status: watcher.WatcherStatusInfo, index: number): string {
@@ -69,13 +69,10 @@ async function handleScanNow() {
   try {
     scanning = true;
     await apiClient.triggerScan();
-    toastStore.success(
-      $t("dashboard.watcher.scan_triggered"),
-      $t("dashboard.watcher.scan_triggered_description")
-    );
+    toastStore.success($t("dashboard.watcher.scan_triggered"));
   } catch (err) {
     console.error("Failed to trigger scan:", err);
-    toastStore.error("Error", String(err));
+    toastStore.error($t("common.common.error"), String(err));
   } finally {
     scanning = false;
   }
